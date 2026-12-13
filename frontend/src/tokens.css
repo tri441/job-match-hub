@@ -1,0 +1,6 @@
+:root {
+  --paper: #f7f1e3; --surface: #fffaf0; --ink: #1d2320; --muted: #5b625c;
+  --emerald: #0b5d45; --emerald-dark: #073f2f; --gold: #b8892b; --danger: #93331f;
+  --font: "Be Vietnam Pro", system-ui, sans-serif;
+  --radius: 6px; --space: 1rem;
+}
