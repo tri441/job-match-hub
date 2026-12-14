@@ -3,6 +3,8 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import update
 from app import main
+from app.api import auth
+from app.services.auth import now
 from app.core import Session, load_weights
 from app.models import Token, User
 
@@ -10,8 +12,8 @@ from app.models import Token, User
 @pytest.fixture
 def client(monkeypatch):
     sent = []
-    monkeypatch.setattr(main, "send_mail", lambda *a: sent.append(a))
-    main.attempts.clear()
+    monkeypatch.setattr(auth, "send_mail", lambda *a: sent.append(a))
+    auth.attempts.clear()
     with Session.begin() as db:
         db.query(User).filter(User.email == "new@example.com").delete()
     with TestClient(main.app, base_url="http://localhost", headers={"origin": "http://localhost:5173"}) as c:
@@ -41,7 +43,7 @@ def test_full_auth_flow(client):
 def test_expired_token(client):
     client.post("/auth/register", json={"email": "new@example.com", "password": "first-password", "role": "employer", "consent": True})
     with Session.begin() as db:
-        db.execute(update(Token).values(expires_at=main.now() - timedelta(seconds=1)))
+        db.execute(update(Token).values(expires_at=now() - timedelta(seconds=1)))
     assert client.post("/auth/verify", json={"token": client.sent[-1][3]}).json()["detail"] == "token_expired"
 
 

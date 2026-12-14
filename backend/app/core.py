@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     smtp_host: str = "localhost"
     smtp_port: int = 1025
     seed_password: str = ""
+    redis_url: str = "redis://localhost:6380"
+    upload_dir: Path = ROOT / "backend/uploads"
 
 
 settings = Settings()

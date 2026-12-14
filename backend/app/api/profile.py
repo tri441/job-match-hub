@@ -1,0 +1,99 @@
+import io
+import uuid
+import zipfile
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, UploadFile
+from pydantic import BaseModel, Field, StringConstraints
+from sqlalchemy import text
+
+from .. import worker
+from ..core import Session, settings
+from ..models import CvUpload, Profile, User
+from .auth import current_user
+
+router = APIRouter(prefix="/profile")
+Item = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+
+
+class ProfileIn(BaseModel):
+    education: list[Item] = Field(max_length=50)
+    skills: list[Item] = Field(max_length=100)
+    experience: list[Item] = Field(max_length=100)
+    location: str = Field("", max_length=100)
+    salary_million_vnd: int | None = Field(None, ge=0, le=10000)
+    years: int | None = Field(None, ge=0, le=60)
+    visible_to_employers: bool = False
+
+
+def candidate(user: User = Depends(current_user)) -> User:
+    if user.role != "candidate":
+        raise HTTPException(403, "forbidden")
+    return user
+
+
+def remove_file(name: str) -> None:
+    (settings.upload_dir / name).unlink(missing_ok=True)
+
+
+@router.get("")
+def read(user: User = Depends(candidate)):
+    with Session() as db:
+        profile, cv = db.get(Profile, user.id), db.get(CvUpload, user.id)
+    return {
+        "profile": profile.data if profile else None,
+        "cv": {"status": cv.status, "draft": cv.draft, "error": cv.error,
+               "worker_online": cv.status == "done" or worker.worker_online()} if cv else None,
+    }
+
+
+@router.put("")
+def save(data: ProfileIn, user: User = Depends(candidate)):
+    with Session.begin() as db:
+        db.merge(Profile(user_id=user.id, data=data.model_dump()))
+        cv = db.get(CvUpload, user.id)
+        if cv:
+            cv.draft = None
+        # A stored embedding would now be stale.
+        db.execute(text("DELETE FROM profile_embeddings WHERE user_id = :id"), {"id": user.id})
+    return {}
+
+
+@router.delete("")
+def erase(user: User = Depends(candidate)):
+    with Session.begin() as db:
+        cv = db.get(CvUpload, user.id, with_for_update=True)
+        if cv:
+            remove_file(cv.path)
+        for table in ("profile_embeddings", "cv_uploads", "profiles"):
+            db.execute(text(f"DELETE FROM {table} WHERE user_id = :id"), {"id": user.id})
+    return {}
+
+
+@router.post("/cv", status_code=202)
+def upload(file: UploadFile, user: User = Depends(candidate)):
+    content = file.file.read(5 * 1024 * 1024 + 1)
+    if len(content) > 5 * 1024 * 1024:
+        raise HTTPException(413, "file_too_large")
+    suffix = (file.filename or "").lower().rsplit(".", 1)[-1]
+    valid = suffix == "pdf" and content.startswith(b"%PDF-")
+    if suffix == "docx" and zipfile.is_zipfile(io.BytesIO(content)):
+        valid = "word/document.xml" in zipfile.ZipFile(io.BytesIO(content)).namelist()
+    if not valid:
+        raise HTTPException(415, "bad_file_type")
+    name = f"{uuid.uuid4().hex}.{suffix}"
+    settings.upload_dir.mkdir(parents=True, exist_ok=True)
+    (settings.upload_dir / name).write_bytes(content)
+    with Session.begin() as db:
+        old = db.get(CvUpload, user.id)
+        old_path = old.path if old else None
+        db.merge(CvUpload(user_id=user.id, path=name, status="pending", draft=None, error=None))
+    if old_path:
+        remove_file(old_path)
+    try:
+        worker.enqueue(user.id, name)
+    except Exception:
+        with Session.begin() as db:
+            row = db.get(CvUpload, user.id)
+            row.status, row.error = "failed", "queue_unavailable"
+    return {}

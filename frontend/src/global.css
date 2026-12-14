@@ -17,3 +17,5 @@ a { color: var(--emerald); }
 .muted { color: var(--muted); }
 @keyframes in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { main { animation: none; } }
+textarea { font: inherit; padding: .65rem .8rem; border: 1px solid var(--muted); border-radius: var(--radius); background: var(--surface); }
+.draft { border-left: 4px solid var(--gold); padding-left: .8rem; }

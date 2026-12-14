@@ -1,0 +1,25 @@
+import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { AuthPage, Mode } from "./pages/AuthPage";
+import Home from "./pages/Home";
+import Profile from "./pages/Profile";
+
+export default function App() {
+  const { i18n: lang } = useTranslation();
+  const next = lang.language === "vi" ? "en" : "vi";
+  function toggle() {
+    lang.changeLanguage(next);
+    document.documentElement.lang = next;
+    try { localStorage.setItem("lang", next); } catch { /* storage unavailable */ }
+  }
+  return (
+    <BrowserRouter>
+      <header><strong>AI Job Match Hub</strong><button onClick={toggle}>{next === "en" ? "English" : "Tiếng Việt"}</button></header>
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/profile" element={<Profile />} />
+        {(["register", "login", "forgot", "reset", "verify"] as Mode[]).map((m) => <Route key={m} path={`/${m}`} element={<AuthPage key={m} mode={m} />} />)}
+      </Routes>
+    </BrowserRouter>
+  );
+}

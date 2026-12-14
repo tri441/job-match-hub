@@ -27,6 +27,22 @@ class Token(Base):
     used: Mapped[bool] = mapped_column(default=False)
 
 
+class Profile(Base):
+    __tablename__ = "profiles"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    data: Mapped[dict] = mapped_column(JSON)
+
+
+class CvUpload(Base):
+    """At most one CV per user; only the extracted draft is kept, never the raw text."""
+    __tablename__ = "cv_uploads"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    path: Mapped[str]
+    status: Mapped[str]
+    draft: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
+    error: Mapped[str | None]
+
+
 class Job(Base):
     __tablename__ = "jobs"
     id: Mapped[int] = mapped_column(primary_key=True)
