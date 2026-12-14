@@ -44,8 +44,6 @@ They only show that the flow works; do not report F1 from them.
 | Item | Planned phase |
 |---|---|
 | OCR for scanned CVs (Tesseract) | Phase 7, before NER evaluation |
-| Virus scanning of uploads (e.g. ClamAV) | Phase 4, with administration |
-| Admin side of UC6 (lock account, delete profile on request) | Phase 4, with UC9 |
 
 Also required: ethics clearance. NER training and evaluation are phase 7.
 
@@ -71,3 +69,11 @@ Run `alembic upgrade head`, then restart the API, worker and frontend.
 New employers are unverified, so candidates do not see their postings. Until the admin console (4b):
 
     cd backend && python -m app.verify_employer someone@example.com
+
+## Phase 4b: administration (UC9), reports, virus scanning
+
+Port 3310 (ClamAV). `docker compose up -d`, then wait until `docker compose logs clamav` shows that clamd is
+listening; the first start downloads the virus database. ClamAV needs a few GB of memory in Docker Desktop.
+`alembic upgrade head`, then restart API and worker. Uploads are refused while the scanner is not ready.
+
+Test file (harmless EICAR test string): `cd backend && python -m app.make_test_virus`

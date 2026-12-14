@@ -15,6 +15,7 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(10))
     verified: Mapped[bool] = mapped_column(default=False)
     employer_verified: Mapped[bool] = mapped_column(default=False)
+    locked: Mapped[bool] = mapped_column(default=False)
     consented_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
@@ -69,3 +70,4 @@ class Job(Base):
     skills: Mapped[list] = mapped_column(JSON)
     description: Mapped[str]
     status: Mapped[str] = mapped_column(String(10), default="open")
+    hidden: Mapped[bool] = mapped_column(default=False)

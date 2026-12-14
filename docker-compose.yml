@@ -10,4 +10,8 @@ services:
   redis:
     image: redis:7-alpine
     ports: ["127.0.0.1:6380:6379"]
-volumes: {pgdata: {}}
+  clamav:
+    image: clamav/clamav-debian:1.5
+    ports: ["127.0.0.1:3310:3310"]
+    volumes: [clamdb:/var/lib/clamav]
+volumes: {pgdata: {}, clamdb: {}}

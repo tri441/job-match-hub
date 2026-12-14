@@ -31,6 +31,25 @@ function Ring({ value }: { value: number }) {
   );
 }
 
+function ReportForm({ jobId }: { jobId: number }) {
+  const { t } = useTranslation();
+  const [message, setMessage] = useState("");
+  return (
+    <details>
+      <summary>{t("reportJob")}</summary>
+      <form onSubmit={(e) => {
+        e.preventDefault();
+        api(`/jobs/${jobId}/report`, Object.fromEntries(new FormData(e.currentTarget))).then(() => setMessage("reported")).catch((err: Error) => setMessage(err.message));
+      }}>
+        <label>{t("reason")}<select name="reason">{["fraud", "misleading", "discrimination", "inappropriate", "other"].map((r) => <option key={r} value={r}>{t(`reason_${r}`)}</option>)}</select></label>
+        <label>{t("reportDetail")}<textarea name="detail" rows={3} maxLength={1000} /></label>
+        <button>{t("sendReport")}</button>
+      </form>
+      {message && <p role="status">{t(message)}</p>}
+    </details>
+  );
+}
+
 function Card({ job, toggle, full }: { job: Job; toggle: (j: Job) => void; full?: boolean }) {
   const { t } = useTranslation();
   return (
@@ -93,6 +112,7 @@ export function JobDetail() {
             </div>
           ))}
         </section>}
+        <ReportForm jobId={job.id} />
       </>}
     </main>
   );

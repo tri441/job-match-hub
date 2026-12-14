@@ -10,6 +10,8 @@ from sqlalchemy import text
 from .. import worker
 from ..core import Session, settings
 from ..models import CvUpload, Profile, User
+from ..services.erasure import erase_profile, remove_file
+from ..services.scan import scan
 from .auth import current_user
 
 router = APIRouter(prefix="/profile")
@@ -30,10 +32,6 @@ def candidate(user: User = Depends(current_user)) -> User:
     if user.role != "candidate":
         raise HTTPException(403, "forbidden")
     return user
-
-
-def remove_file(name: str) -> None:
-    (settings.upload_dir / name).unlink(missing_ok=True)
 
 
 @router.get("")
@@ -66,11 +64,7 @@ def save(data: ProfileIn, user: User = Depends(candidate)):
 @router.delete("")
 def erase(user: User = Depends(candidate)):
     with Session.begin() as db:
-        cv = db.get(CvUpload, user.id, with_for_update=True)
-        if cv:
-            remove_file(cv.path)
-        for table in ("saved_jobs", "job_views", "profile_embeddings", "cv_uploads", "profiles"):
-            db.execute(text(f"DELETE FROM {table} WHERE user_id = :id"), {"id": user.id})
+        erase_profile(db, user.id)
     return {}
 
 
@@ -85,6 +79,7 @@ def upload(file: UploadFile, user: User = Depends(candidate)):
         valid = "word/document.xml" in zipfile.ZipFile(io.BytesIO(content)).namelist()
     if not valid:
         raise HTTPException(415, "bad_file_type")
+    scan(content)  # before anything touches the disk
     name = f"{uuid.uuid4().hex}.{suffix}"
     settings.upload_dir.mkdir(parents=True, exist_ok=True)
     (settings.upload_dir / name).write_bytes(content)

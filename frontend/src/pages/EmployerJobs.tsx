@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { api } from "../api";
 
-type Job = { id?: number; title: string; company: string; location: string; salary_million_vnd: number; min_years: number; skills: string[]; description: string; status?: string; indexed?: boolean };
+type Job = { id?: number; title: string; company: string; location: string; salary_million_vnd: number; min_years: number; skills: string[]; description: string; status?: string; hidden?: boolean; indexed?: boolean };
 const BLANK: Job = { title: "", company: "", location: "", salary_million_vnd: 0, min_years: 0, skills: [], description: "" };
 
 export default function EmployerJobs() {
@@ -58,7 +58,7 @@ export default function EmployerJobs() {
             <article key={j.id}>
               <div>
                 <h2>{j.title}</h2>
-                <p className="muted">{j.company} · {t(j.status === "open" ? "statusOpen" : "statusClosed")}{!j.indexed && ` · ${t("indexing")}`}</p>
+                <p className="muted">{j.company} · {t(j.status === "open" ? "statusOpen" : "statusClosed")}{j.hidden && ` · ${t("report_hidden")}`}{!j.indexed && ` · ${t("indexing")}`}</p>
                 <button onClick={() => setEditing(j)}>{t("editJob")}</button>{" "}
                 <button onClick={() => api(`/employer/jobs/${j.id}/status`, { status: j.status === "open" ? "closed" : "open" }, "PUT").then(load).catch(fail)}>
                   {t(j.status === "open" ? "closeJob" : "reopenJob")}

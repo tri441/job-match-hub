@@ -55,7 +55,7 @@ def listing(user: User = Depends(employer)):
     with Session() as db:
         indexed = set(db.scalars(text("SELECT job_id FROM job_embeddings WHERE model = :m"), {"m": settings.embedding_model}))
         jobs = db.scalars(select(Job).where(Job.employer_id == user.id).order_by(Job.id.desc()))
-        items = [JobIn.model_validate(j, from_attributes=True).model_dump() | {"id": j.id, "status": j.status, "indexed": j.id in indexed} for j in jobs]
+        items = [JobIn.model_validate(j, from_attributes=True).model_dump() | {"id": j.id, "status": j.status, "hidden": j.hidden, "indexed": j.id in indexed} for j in jobs]
     return {"verified": user.employer_verified, "jobs": items}
 
 

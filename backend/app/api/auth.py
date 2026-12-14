@@ -61,6 +61,8 @@ def login(data: LoginIn, response: Response):
             raise HTTPException(401, "bad_credentials")
         if not user.verified:
             raise HTTPException(403, "not_verified")
+        if user.locked:
+            raise HTTPException(403, "account_locked")
         token = issue(db, user, "session", timedelta(days=7))
     attempts.pop(f"login:{email}", None)
     response.set_cookie("session", token, max_age=7 * 86400, httponly=True, samesite="lax",
@@ -73,7 +75,10 @@ def current_user(session: str | None = Cookie(None)) -> User:
         row = db.get(Token, digest(session)) if session else None
         if not row or row.kind != "session" or row.expires_at < now():
             raise HTTPException(401, "not_logged_in")
-        return db.get(User, row.user_id)
+        user = db.get(User, row.user_id)
+        if user.locked:
+            raise HTTPException(401, "not_logged_in")
+        return user
 
 
 @router.get("/auth/me")

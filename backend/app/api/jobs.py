@@ -1,8 +1,12 @@
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
 from sqlalchemy import delete, select, text
 
 from ..ai import matching
 from ..core import Session, settings
+from ..services.auth import limit
 from ..models import Job, JobView, Profile, SavedJob, User
 from .profile import candidate
 
@@ -24,7 +28,7 @@ def present(db, user_id: int, jobs: list[Job], limit: int = 100):
 
 
 # Candidates only ever see postings of verified employers.
-VERIFIED = Job.employer_id.in_(select(User.id).where(User.employer_verified))
+VERIFIED = Job.hidden.is_(False) & Job.employer_id.in_(select(User.id).where(User.employer_verified, User.locked.is_(False)))
 
 
 def find(db, job_id: int, user_id: int | None = None) -> Job:
@@ -51,6 +55,24 @@ def detail(job_id: int, user: User = Depends(candidate)):
         job = find(db, job_id, user.id)
         db.add(JobView(user_id=user.id, job_id=job_id))
         return present(db, user.id, [job], limit=10_000)
+
+
+class Report(BaseModel):
+    reason: Literal["fraud", "misleading", "discrimination", "inappropriate", "other"]
+    detail: str = Field("", max_length=1000)
+
+
+@router.post("/{job_id}/report", status_code=201)
+def report(job_id: int, data: Report, user: User = Depends(candidate)):
+    limit(f"report:{user.id}")
+    with Session.begin() as db:
+        find(db, job_id, user.id)
+        added = db.execute(text("""INSERT INTO job_reports (job_id, reporter_id, reason, detail)
+            VALUES (:job, :user, :reason, :detail) ON CONFLICT DO NOTHING RETURNING id"""),
+            {"job": job_id, "user": user.id, "reason": data.reason, "detail": data.detail.strip()}).first()
+    if not added:
+        raise HTTPException(409, "already_reported")
+    return {}
 
 
 @router.put("/{job_id}/save")
