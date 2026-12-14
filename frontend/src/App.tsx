@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { AuthPage, Mode } from "./pages/AuthPage";
 import Home from "./pages/Home";
 import Profile from "./pages/Profile";
+import EmployerJobs from "./pages/EmployerJobs";
 import { JobList, JobDetail } from "./pages/Jobs";
 
 export default function App() {
@@ -20,6 +21,7 @@ export default function App() {
         <Route path="/" element={<Home />} />
         <Route path="/jobs" element={<JobList />} />
         <Route path="/jobs/:id" element={<JobDetail />} />
+        <Route path="/employer" element={<EmployerJobs />} />
         <Route path="/profile" element={<Profile />} />
         {(["register", "login", "forgot", "reset", "verify"] as Mode[]).map((m) => <Route key={m} path={`/${m}`} element={<AuthPage key={m} mode={m} />} />)}
       </Routes>

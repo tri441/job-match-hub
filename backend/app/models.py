@@ -14,6 +14,7 @@ class User(Base):
     password_hash: Mapped[str]
     role: Mapped[str] = mapped_column(String(10))
     verified: Mapped[bool] = mapped_column(default=False)
+    employer_verified: Mapped[bool] = mapped_column(default=False)
     consented_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
@@ -67,3 +68,4 @@ class Job(Base):
     min_years: Mapped[int]
     skills: Mapped[list] = mapped_column(JSON)
     description: Mapped[str]
+    status: Mapped[str] = mapped_column(String(10), default="open")

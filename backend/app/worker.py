@@ -65,6 +65,28 @@ def embed_profile(user_id: int) -> None:
                        {"id": user_id, "model": settings.embedding_model, "vector": vector})
 
 
+def enqueue_job(job_id: int) -> None:
+    Queue("cv", connection=connection()).enqueue(embed_job, job_id, job_timeout=1800)
+
+
+def _job_text(job: Job) -> str:
+    return "\n".join([job.title, job.description, ", ".join(job.skills)])
+
+
+def embed_job(job_id: int) -> None:
+    with Session() as db:
+        job = db.get(Job, job_id)
+    if not job:
+        return
+    content = _job_text(job)
+    vector = str(matching.encode(content, "passage"))
+    with Session.begin() as db:
+        current = db.get(Job, job_id, with_for_update=True)
+        if current and _job_text(current) == content:  # not edited meanwhile
+            db.execute(text(UPSERT.format(table="job_embeddings", key="job_id")),
+                       {"id": job_id, "model": settings.embedding_model, "vector": vector})
+
+
 def embed_missing() -> None:
     with Session() as db:
         have = "SELECT {key} FROM {table} WHERE model = :model"
@@ -74,10 +96,7 @@ def embed_missing() -> None:
         jobs = [j for j in db.scalars(select(Job)) if j.id not in done_jobs]
         users = [p.user_id for p in db.scalars(select(Profile)) if p.user_id not in done_users]
     for job in jobs:
-        vector = str(matching.encode("\n".join([job.title, job.description, ", ".join(job.skills)]), "passage"))
-        with Session.begin() as db:
-            db.execute(text(UPSERT.format(table="job_embeddings", key="job_id")),
-                       {"id": job.id, "model": settings.embedding_model, "vector": vector})
+        embed_job(job.id)
     for user_id in users:
         embed_profile(user_id)
     print(f"Embedded {len(jobs)} jobs, checked {len(users)} profiles")

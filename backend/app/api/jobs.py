@@ -17,15 +17,21 @@ def present(db, user_id: int, jobs: list[Job], limit: int = 100):
     cosine = dict(db.execute(NEAREST, {"id": user_id, "model": settings.embedding_model, "limit": limit}).all())
     saved = set(db.scalars(select(SavedJob.job_id).where(SavedJob.user_id == user_id)))
     items = [{"id": j.id, "title": j.title, "company": j.company, "location": j.location, "salary": j.salary_million_vnd,
-              "min_years": j.min_years, "skills": j.skills, "description": j.description, "saved": j.id in saved,
+              "min_years": j.min_years, "skills": j.skills, "description": j.description, "saved": j.id in saved, "closed": j.status != "open",
               "score": matching.score(profile.data, j, cosine.get(j.id)) if profile else None} for j in jobs]
     pending = any(p["status"] == "pending" for i in items if i["score"] for p in i["score"]["parts"])
     return {"has_profile": bool(profile), "pending": pending, "jobs": items}
 
 
-def find(db, job_id: int) -> Job:
-    job = db.get(Job, job_id)
-    if not job:
+# Candidates only ever see postings of verified employers.
+VERIFIED = Job.employer_id.in_(select(User.id).where(User.employer_verified))
+
+
+def find(db, job_id: int, user_id: int | None = None) -> Job:
+    """An open posting, or a closed one that user_id has saved."""
+    job = db.scalar(select(Job).where(Job.id == job_id, VERIFIED))
+    saved_by_user = user_id is not None and db.get(SavedJob, (user_id, job_id))
+    if not job or (job.status != "open" and not saved_by_user):
         raise HTTPException(404, "job_not_found")
     return job
 
@@ -33,15 +39,16 @@ def find(db, job_id: int) -> Job:
 @router.get("")
 def listing(user: User = Depends(candidate)):
     with Session() as db:
-        jobs = list(db.scalars(select(Job).order_by(Job.id.desc())))
+        kept = select(SavedJob.job_id).where(SavedJob.user_id == user.id)
+        jobs = list(db.scalars(select(Job).where(VERIFIED, (Job.status == "open") | Job.id.in_(kept)).order_by(Job.id.desc())))
         # Every job is returned for browsing, so every job needs its similarity.
-        return present(db, user.id, jobs, limit=len(jobs))
+        return present(db, user.id, jobs, limit=10_000)
 
 
 @router.get("/{job_id}")
 def detail(job_id: int, user: User = Depends(candidate)):
     with Session.begin() as db:
-        job = find(db, job_id)
+        job = find(db, job_id, user.id)
         db.add(JobView(user_id=user.id, job_id=job_id))
         return present(db, user.id, [job], limit=10_000)
 

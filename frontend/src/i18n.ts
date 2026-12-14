@@ -46,6 +46,13 @@ const text: Record<string, [string, string]> = {
   not_provided: ["Bạn chưa nhập nên không tính; trọng số đã quy về các mục còn lại.", "Not counted because you left it blank; its weight is shared among the others."],
   missing_profile: ["Hồ sơ chưa có thông tin này nên được 0 điểm.", "Your profile has no data for this, so 0 points."],
   job_not_found: ["Không tìm thấy tin này.", "Job not found."],
+  myJobs: ["Tin tuyển dụng của tôi", "My job postings"], postJob: ["Đăng tin mới", "Post a job"], editJob: ["Sửa tin", "Edit"],
+  closeJob: ["Đóng tin", "Close posting"], reopenJob: ["Mở lại", "Reopen"], submitJob: ["Lưu tin", "Save posting"], cancel: ["Hủy", "Cancel"],
+  statusOpen: ["Đang mở", "Open"], statusClosed: ["Đã đóng", "Closed"], indexing: ["Đang xử lý để ghép ứng viên", "Being processed for matching"],
+  unverified: ["Tài khoản chưa được xác minh. Bạn có thể soạn tin, nhưng ứng viên chưa thấy.", "Your account is not verified yet. You can write postings, but job seekers cannot see them."],
+  jobTitle: ["Chức danh", "Job title"], company: ["Công ty", "Company"], jobLocation: ["Địa điểm (để trống nếu không yêu cầu)", "Location (blank if none required)"],
+  jobSalary: ["Lương, triệu đồng/tháng (0 là thỏa thuận)", "Salary, million VND/month (0 = negotiable)"], jobYears: ["Số năm kinh nghiệm yêu cầu", "Years of experience required"],
+  jobSkills: ["Kỹ năng yêu cầu (mỗi dòng một kỹ năng)", "Required skills (one per line)"], description: ["Mô tả công việc", "Job description"],
   failed: ["Chưa thực hiện được. Kiểm tra thông tin rồi thử lại.", "That did not work. Check your details and try again."],
 };
 const pick = (n: 0 | 1) => ({ translation: Object.fromEntries(Object.entries(text).map(([k, v]) => [k, v[n]])) });

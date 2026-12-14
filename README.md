@@ -64,3 +64,10 @@ points when the job sets no requirement, and are excluded (weight shared) when t
 Weights and the similarity range are in `backend/config/scoring.yaml`; both are provisional.
 Embedding input is confirmed education, skills and experience only. Contact details and labelled personal
 lines are stripped, but a name typed inside free text is not detected.
+
+## Phase 4a: job posting (UC8)
+
+Run `alembic upgrade head`, then restart the API, worker and frontend.
+New employers are unverified, so candidates do not see their postings. Until the admin console (4b):
+
+    cd backend && python -m app.verify_employer someone@example.com

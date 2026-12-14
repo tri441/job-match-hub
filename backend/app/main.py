@@ -4,7 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from .api import auth, jobs, profile
+from .api import auth, employer, jobs, profile
 from .core import load_weights, settings
 from .seed import seed
 
@@ -32,3 +32,4 @@ app.add_middleware(CORSMiddleware, allow_origins=[settings.frontend_url], allow_
 app.include_router(auth.router)
 app.include_router(profile.router)
 app.include_router(jobs.router)
+app.include_router(employer.router)

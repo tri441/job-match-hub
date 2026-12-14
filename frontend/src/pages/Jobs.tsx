@@ -5,7 +5,7 @@ import { api } from "../api";
 
 type Part = { key: string; status: string; points: number; max: number };
 type Score = { total: number; parts: Part[]; matched: string[]; missing: string[] };
-type Job = { id: number; title: string; company: string; location: string; salary: number; min_years: number; skills: string[]; description: string; saved: boolean; score: Score | null };
+type Job = { id: number; title: string; company: string; location: string; salary: number; min_years: number; skills: string[]; description: string; saved: boolean; closed: boolean; score: Score | null };
 type Data = { has_profile: boolean; pending: boolean; jobs: Job[] };
 
 function useJobs(path: string) {
@@ -38,7 +38,7 @@ function Card({ job, toggle, full }: { job: Job; toggle: (j: Job) => void; full?
       {job.score && <Ring value={job.score.total} />}
       <div>
         {full ? <h1>{job.title}</h1> : <h2><Link to={`/jobs/${job.id}`}>{job.title}</Link></h2>}
-        <p className="muted">{job.company} · {job.location} · {job.salary ? `${job.salary} ${t("million")}` : t("negotiable")}</p>
+        <p className="muted">{job.closed && <strong>{t("statusClosed")} · </strong>}{job.company} · {job.location} · {job.salary ? `${job.salary} ${t("million")}` : t("negotiable")}</p>
         <button onClick={() => toggle(job)} aria-pressed={job.saved}>{t(job.saved ? "unsaveJob" : "saveJob")}</button>
       </div>
     </article>
@@ -50,8 +50,9 @@ export function JobList() {
   const tab = useLocation().hash.slice(1) || "recommended";
   const { data, error, toggle } = useJobs("/jobs");
   if (!data) return <main className="wide">{error && <p role="alert">{t(error)}</p>}</main>;
-  const ranked = [...data.jobs].sort((a, b) => (b.score?.total ?? 0) - (a.score?.total ?? 0));
-  const shown = tab === "saved" ? data.jobs.filter((j) => j.saved) : tab === "all" ? data.jobs : ranked.slice(0, 10);
+  const open = data.jobs.filter((j) => !j.closed);
+  const ranked = [...open].sort((a, b) => (b.score?.total ?? 0) - (a.score?.total ?? 0));
+  const shown = tab === "saved" ? data.jobs.filter((j) => j.saved) : tab === "all" ? open : ranked.slice(0, 10);
   return (
     <main className="wide">
       <nav>{[["recommended", "recommended"], ["all", "all"], ["saved", "savedJobs"]].map(([id, label]) =>

@@ -27,7 +27,7 @@ def seed() -> None:
         if db.scalar(select(User).where(User.email == "employer@example.com")):
             return
         password = PasswordHasher().hash(settings.seed_password)
-        users = {r: User(email=f"{r}@example.com", password_hash=password, role=r, verified=True,
+        users = {r: User(email=f"{r}@example.com", password_hash=password, role=r, verified=True, employer_verified=r == "employer",
                          consented_at=datetime.now(timezone.utc))
                  for r in ("candidate", "employer", "admin")}
         db.add_all(users.values())
