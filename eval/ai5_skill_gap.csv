@@ -1,0 +1,11 @@
+﻿pair,profile_skills,job_id,title,required,system_missing,manual_missing,agree (1/0)
+1,ReactJS; css3; Git,1,Lập trình viên Frontend (mới đi làm),React; TypeScript; CSS,TypeScript,,
+2,Python; postgres,2,Lập trình viên Backend Python (mới đi làm),Python; FastAPI; PostgreSQL,FastAPI,,
+3,Java; SQL; Docker,3,Lập trình viên Java (mới đi làm),Java; Spring Boot; SQL,Spring Boot,,
+4,Linux; docker,4,Kỹ sư DevOps (mới đi làm),Docker; Linux; CI/CD,CI/CD,,
+5,Microsoft Excel; SQL,5,Chuyên viên phân tích dữ liệu (mới đi làm),SQL; Excel; Power BI,Power BI,,
+6,Python; xử lý ngôn ngữ tự nhiên,6,Kỹ sư học máy (mới đi làm),Python; PyTorch; NLP,PyTorch,,
+7,SQL; Selenium; Excel,7,Kiểm thử phần mềm (mới đi làm),Test case; Selenium; SQL,Test case,,
+8,Flutter; restful api,8,Lập trình viên di động (mới đi làm),Flutter; Dart; REST API,Dart,,
+9,figma,9,Thiết kế UI/UX (mới đi làm),Figma; Wireframe; User research,Wireframe; User research,,
+10,UML; Excel,10,Chuyên viên phân tích nghiệp vụ (mới đi làm),UML; SQL; Requirements,SQL; Requirements,,

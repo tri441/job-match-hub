@@ -73,6 +73,11 @@ const text: Record<string, [string, string]> = {
   tab_feedback: ["Phản hồi", "Feedback"], average: ["Điểm trung bình", "Average rating"],
   similarJobs: ["Việc làm tương tự", "Similar jobs"], viewSimilar: ["Xem việc tương tự", "See similar jobs"],
   similarPending: ["Tin này đang được xử lý, chưa có gợi ý tương tự.", "This posting is still being processed, so there are no similar jobs yet."],
+  skillGap: ["Phân tích lỗ hổng kỹ năng", "Skill-gap analysis"], haveSkill: ["Tôi đã có kỹ năng này", "I already have this skill"],
+  gapHint: ["Chỉ bấm nếu bạn thực sự có kỹ năng này. Kỹ năng sẽ được lưu vào hồ sơ của bạn.", "Only confirm skills you really have. They are saved to your profile."],
+  noGap: ["Hồ sơ của bạn đã có đủ kỹ năng tin này yêu cầu.", "Your profile covers every skill this posting requires."],
+  gapNoProfile: ["Tạo và lưu hồ sơ để xem bạn còn thiếu kỹ năng nào.", "Create and save a profile to see which skills you are missing."],
+  no_profile: ["Bạn cần lưu hồ sơ trước.", "Save your profile first."], skill_not_required: ["Tin này không yêu cầu kỹ năng đó.", "This posting does not require that skill."],
   failed: ["Chưa thực hiện được. Kiểm tra thông tin rồi thử lại.", "That did not work. Check your details and try again."],
 };
 const pick = (n: 0 | 1) => ({ translation: Object.fromEntries(Object.entries(text).map(([k, v]) => [k, v[n]])) });

@@ -1,6 +1,11 @@
 import pytest
 
 from app.api import profile
+from app.core import settings
+
+# CI and fresh checkouts have no .env; demo accounts need a password to exist.
+if not settings.seed_password:
+    settings.seed_password = "Ci-Test-Passw0rd!"
 
 
 @pytest.fixture(autouse=True)

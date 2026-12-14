@@ -89,3 +89,10 @@ Deleting a job seeker profile (UC13) removes their feedback. Moderation reports 
 No migration; restart the API. Job pages list up to 5 open postings closest in embedding cosine similarity.
 Appendix C export (20 seed vacancies, judge the last column by hand): `cd backend && python -m app.export_eval`
 writes `eval/ai4_similar.csv` and will not overwrite it without `--force`.
+
+## Phase 5b: skill-gap analysis (AI 5)
+
+No migration; restart API and worker. Job pages list missing required skills; the candidate can declare one they have.
+`python -m app.export_eval` also writes `eval/ai5_skill_gap.csv` (10 synthetic pairs) for the manual check.
+Skill names are normalised with `backend/config/skills.yaml`; unknown synonyms show up as missing.
+Tests run without `.env` (CI): `tests/conftest.py` supplies a test password.

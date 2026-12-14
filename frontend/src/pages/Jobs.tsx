@@ -15,10 +15,20 @@ function useJobs(path: string) {
   const fail = useCallback((e: Error) => (e.message === "not_logged_in" ? go("/login") : setError(e.message)), [go]);
   const load = useCallback(() => api(path).then(setData).catch(fail), [path, fail]);
   useEffect(() => { load(); }, [load]);
+  const pending = data?.pending;
+  useEffect(() => {
+    if (!pending) return;
+    const timer = setInterval(() => api(`${path}?record=false`).then(setData).catch(fail), 3000);
+    return () => clearInterval(timer);
+  }, [pending, path, fail]);
   // Update in place so that saving does not record another job view.
   const toggle = (job: Job) => api(`/jobs/${job.id}/save`, undefined, job.saved ? "DELETE" : "PUT")
     .then(() => setData((d) => d && { ...d, jobs: d.jobs.map((j) => (j.id === job.id ? { ...j, saved: !j.saved } : j)) })).catch(fail);
-  return { data, error, toggle };
+  const addSkill = (jobId: number, skill: string) => {
+    setError("");
+    return api(`/jobs/${jobId}/skills`, { skill }).then(() => api(`${path}?record=false`)).then(setData).catch(fail);
+  };
+  return { data, error, toggle, addSkill };
 }
 
 function Ring({ value }: { value: number }) {
@@ -119,7 +129,7 @@ function Detail({ id }: { id: string }) {
   const { t } = useTranslation();
   const { hash } = useLocation();
   useEffect(() => { if (!hash) window.scrollTo(0, 0); }, [hash]);
-  const { data, error, toggle } = useJobs(`/jobs/${id}`);
+  const { data, error, toggle, addSkill } = useJobs(`/jobs/${id}`);
   const job = data?.jobs[0];
   return (
     <main className="wide">
@@ -143,6 +153,16 @@ function Detail({ id }: { id: string }) {
             </div>
           ))}
         </section>}
+        <section>
+          <h2>{t("skillGap")}</h2>
+          {!job.score ? <p>{t("gapNoProfile")} <Link to="/profile">{t("profile")}</Link></p>
+            : job.score.missing.length === 0 ? <p>{t("noGap")}</p> : <>
+              <p className="muted">{t("gapHint")}</p>
+              <ul className="gap">{job.score.missing.map((skill) => (
+                <li key={skill}><strong>{skill}</strong> <button onClick={() => addSkill(job.id, skill)}>{t("haveSkill")}</button></li>
+              ))}</ul>
+            </>}
+        </section>
         <SimilarJobs jobId={id} />
         <ReportForm jobId={job.id} />
       </>}

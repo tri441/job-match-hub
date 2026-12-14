@@ -38,12 +38,17 @@ def place(name: str) -> str:
             "hn": "hà nội", "ha noi": "hà nội", "da nang": "đà nẵng", "can tho": "cần thơ"}.get(key, key)
 
 
+def skill_gap(mine_raw: list[str], required: list[str]) -> tuple[list[str], list[str]]:
+    """Required skills split into (matched, missing) after normalisation (AI 3 and AI 5)."""
+    mine = {canonical(s) for s in mine_raw}
+    return [s for s in required if canonical(s) in mine], [s for s in required if canonical(s) not in mine]
+
+
 def score(profile: dict, job, cosine: float | None) -> dict:
     config = load_config()
     low, high = config["semantic_calibration"]
     mine = {canonical(s) for s in profile.get("skills", [])}
-    matched = [s for s in job.skills if canonical(s) in mine]
-    missing = [s for s in job.skills if canonical(s) not in mine]
+    matched, missing = skill_gap(profile.get("skills", []), job.skills)
     parts: dict[str, tuple[float | None, str]] = {}
 
     parts["skills"] = (len(matched) / len(job.skills) if job.skills else 0, "ok" if mine else "missing_profile")

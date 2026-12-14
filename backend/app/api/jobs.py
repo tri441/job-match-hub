@@ -4,11 +4,12 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select, text
 
+from .. import worker
 from ..ai import matching
 from ..core import Session, settings
 from ..services.auth import limit
 from ..services.similar import has_embedding, similar_jobs
-from ..models import Job, JobView, Profile, SavedJob, User
+from ..models import CvUpload, Job, JobView, Profile, SavedJob, User
 from .profile import candidate
 
 router = APIRouter(prefix="/jobs")
@@ -51,10 +52,11 @@ def listing(user: User = Depends(candidate)):
 
 
 @router.get("/{job_id}")
-def detail(job_id: int, user: User = Depends(candidate)):
+def detail(job_id: int, record: bool = True, user: User = Depends(candidate)):
     with Session.begin() as db:
         job = find(db, job_id, user.id)
-        db.add(JobView(user_id=user.id, job_id=job_id))
+        if record:  # polling for a fresh score is not a new view
+            db.add(JobView(user_id=user.id, job_id=job_id))
         return present(db, user.id, [job], limit=10_000)
 
 
@@ -81,6 +83,39 @@ def similar(job_id: int, user: User = Depends(candidate)):
     with Session() as db:
         find(db, job_id, user.id)
         return {"pending": not has_embedding(db, job_id), "jobs": similar_jobs(db, job_id)}
+
+
+class SkillIn(BaseModel):
+    skill: str = Field(min_length=1, max_length=100)
+
+
+@router.post("/{job_id}/skills")
+def add_skill(job_id: int, data: SkillIn, user: User = Depends(candidate)):
+    """AI 5: the candidate declares a missing skill. Only skills this posting requires are accepted."""
+    with Session.begin() as db:
+        job = find(db, job_id, user.id)
+        wanted = matching.canonical(data.skill)
+        required = next((s for s in job.skills if matching.canonical(s) == wanted), None)
+        if not required:
+            raise HTTPException(400, "skill_not_required")
+        profile = db.get(Profile, user.id, with_for_update=True)
+        if not profile:
+            raise HTTPException(409, "no_profile")
+
+        def add(data: dict) -> dict:
+            have = any(matching.canonical(s) == wanted for s in data.get("skills", []))
+            return data if have else data | {"skills": [*data.get("skills", []), required]}
+
+        profile.data = add(profile.data)
+        cv = db.get(CvUpload, user.id, with_for_update=True)
+        if cv and cv.draft:  # otherwise saving the draft would drop the new skill
+            cv.draft = add(cv.draft)
+        db.execute(text("DELETE FROM profile_embeddings WHERE user_id = :id"), {"id": user.id})
+    try:
+        worker.enqueue_embed(user.id)
+    except Exception:
+        pass  # app.embed_missing fills the gap
+    return {}
 
 
 @router.put("/{job_id}/save")
