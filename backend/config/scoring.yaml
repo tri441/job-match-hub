@@ -1,1 +1,3 @@
 weights: {skills: 40, semantic: 25, experience: 15, location: 10, salary: 10}
+# cosine similarity mapped linearly from [low, high] to [0, 1]; provisional, tune on the development set
+semantic_calibration: [0.70, 0.90]

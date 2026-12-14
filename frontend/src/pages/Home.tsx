@@ -13,7 +13,7 @@ export default function Home() {
     <main>
       <h1>{t("signedIn")}</h1>
       <p>{user.email}<br /><span className="muted">{t(user.role)}</span></p>
-      {user.role === "candidate" && <p><Link to="/profile">{t("profile")}</Link></p>}
+      {user.role === "candidate" && <p><Link to="/jobs">{t("recommended")}</Link><br /><Link to="/profile">{t("profile")}</Link></p>}
       <button onClick={() => api("/auth/logout", {}).then(() => go("/login"))}>{t("logout")}</button>
     </main>
   );

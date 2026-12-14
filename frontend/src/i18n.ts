@@ -34,6 +34,18 @@ const text: Record<string, [string, string]> = {
   unreadable: ["Không mở được file này.", "This file could not be read."], queue_unavailable: ["Hàng đợi xử lý chưa chạy. Hãy tải lại CV sau.", "The processing queue is down. Upload again later."],
   file_too_large: ["File lớn hơn 5 MB.", "The file is larger than 5 MB."], bad_file_type: ["Chỉ nhận file PDF hoặc DOCX hợp lệ.", "Only valid PDF or DOCX files are accepted."],
   forbidden: ["Trang này chỉ dành cho người tìm việc.", "This page is for job seekers only."],
+  recommended: ["Gợi ý cho bạn", "Recommended for you"], all: ["Tất cả việc làm", "All jobs"], savedJobs: ["Việc làm đã lưu", "Saved jobs"],
+  saveJob: ["Lưu việc", "Save job"], unsaveJob: ["Bỏ lưu", "Remove from saved"], empty: ["Chưa có việc làm nào ở đây.", "No jobs here yet."],
+  noProfile: ["Tạo hồ sơ để xem điểm phù hợp. Đang hiện tin mới nhất.", "Create a profile to see match scores. Showing the newest jobs."],
+  analysing: ["Phần ngữ nghĩa đang được tính, tạm tính 0 điểm. Tải lại sau ít phút.", "Semantic similarity is still being computed and counts as 0 for now. Reload shortly."],
+  negotiable: ["Lương thỏa thuận", "Negotiable salary"], million: ["triệu đồng/tháng", "million VND/month"], minYears: ["Số năm yêu cầu", "Years required"],
+  why: ["Vì sao có điểm này", "Why this score"], semantic: ["Độ tương đồng nội dung", "Content similarity"], skillsPart: ["Kỹ năng", "Skills"],
+  experiencePart: ["Kinh nghiệm", "Experience"], locationPart: ["Địa điểm", "Location"], salaryPart: ["Lương", "Salary"], semanticPart: ["Độ tương đồng nội dung", "Content similarity"],
+  matched: ["Kỹ năng khớp", "Matched skills"], missing: ["Kỹ năng còn thiếu", "Missing skills"],
+  no_requirement: ["Tin không yêu cầu nên đạt tối đa.", "The job sets no requirement, so full points."],
+  not_provided: ["Bạn chưa nhập nên không tính; trọng số đã quy về các mục còn lại.", "Not counted because you left it blank; its weight is shared among the others."],
+  missing_profile: ["Hồ sơ chưa có thông tin này nên được 0 điểm.", "Your profile has no data for this, so 0 points."],
+  job_not_found: ["Không tìm thấy tin này.", "Job not found."],
   failed: ["Chưa thực hiện được. Kiểm tra thông tin rồi thử lại.", "That did not work. Check your details and try again."],
 };
 const pick = (n: 0 | 1) => ({ translation: Object.fromEntries(Object.entries(text).map(([k, v]) => [k, v[n]])) });

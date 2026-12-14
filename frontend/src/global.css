@@ -19,3 +19,16 @@ a { color: var(--emerald); }
 @media (prefers-reduced-motion: reduce) { main { animation: none; } }
 textarea { font: inherit; padding: .65rem .8rem; border: 1px solid var(--muted); border-radius: var(--radius); background: var(--surface); }
 .draft { border-left: 4px solid var(--gold); padding-left: .8rem; }
+main.wide { max-width: 46rem; }
+nav { display: flex; flex-wrap: wrap; gap: 1.5rem; margin-bottom: 1.5rem; }
+nav a[aria-current] { font-weight: 600; border-bottom: 3px solid var(--gold); }
+article { display: flex; gap: var(--space); padding: 1.2rem 0; border-bottom: 1px solid var(--gold); }
+article h1, article h2 { margin: 0; }
+article h2 { font-size: 1.2rem; }
+.ring { width: 5rem; height: 5rem; flex: none; }
+.ring circle { fill: none; stroke: var(--surface); stroke-width: 4; }
+.ring .arc { stroke: var(--emerald); animation: ring .9s ease-out; }
+.ring text { text-anchor: middle; font-size: 10px; font-weight: 600; fill: var(--ink); }
+meter { width: 100%; height: 1rem; }
+@keyframes ring { from { stroke-dashoffset: 100; } }
+@media (prefers-reduced-motion: reduce) { .ring .arc { animation: none; } }

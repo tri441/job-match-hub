@@ -1,0 +1,98 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { api } from "../api";
+
+type Part = { key: string; status: string; points: number; max: number };
+type Score = { total: number; parts: Part[]; matched: string[]; missing: string[] };
+type Job = { id: number; title: string; company: string; location: string; salary: number; min_years: number; skills: string[]; description: string; saved: boolean; score: Score | null };
+type Data = { has_profile: boolean; pending: boolean; jobs: Job[] };
+
+function useJobs(path: string) {
+  const go = useNavigate();
+  const [data, setData] = useState<Data>();
+  const [error, setError] = useState("");
+  const fail = useCallback((e: Error) => (e.message === "not_logged_in" ? go("/login") : setError(e.message)), [go]);
+  const load = useCallback(() => api(path).then(setData).catch(fail), [path, fail]);
+  useEffect(() => { load(); }, [load]);
+  // Update in place so that saving does not record another job view.
+  const toggle = (job: Job) => api(`/jobs/${job.id}/save`, undefined, job.saved ? "DELETE" : "PUT")
+    .then(() => setData((d) => d && { ...d, jobs: d.jobs.map((j) => (j.id === job.id ? { ...j, saved: !j.saved } : j)) })).catch(fail);
+  return { data, error, toggle };
+}
+
+function Ring({ value }: { value: number }) {
+  return (
+    <svg className="ring" viewBox="0 0 40 40" role="img" aria-label={`${value}%`}>
+      <circle cx="20" cy="20" r="17" />
+      <circle className="arc" cx="20" cy="20" r="17" pathLength="100" strokeDasharray="100" strokeDashoffset={100 - value} transform="rotate(-90 20 20)" />
+      <text x="20" y="24">{value}%</text>
+    </svg>
+  );
+}
+
+function Card({ job, toggle, full }: { job: Job; toggle: (j: Job) => void; full?: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <article>
+      {job.score && <Ring value={job.score.total} />}
+      <div>
+        {full ? <h1>{job.title}</h1> : <h2><Link to={`/jobs/${job.id}`}>{job.title}</Link></h2>}
+        <p className="muted">{job.company} · {job.location} · {job.salary ? `${job.salary} ${t("million")}` : t("negotiable")}</p>
+        <button onClick={() => toggle(job)} aria-pressed={job.saved}>{t(job.saved ? "unsaveJob" : "saveJob")}</button>
+      </div>
+    </article>
+  );
+}
+
+export function JobList() {
+  const { t } = useTranslation();
+  const tab = useLocation().hash.slice(1) || "recommended";
+  const { data, error, toggle } = useJobs("/jobs");
+  if (!data) return <main className="wide">{error && <p role="alert">{t(error)}</p>}</main>;
+  const ranked = [...data.jobs].sort((a, b) => (b.score?.total ?? 0) - (a.score?.total ?? 0));
+  const shown = tab === "saved" ? data.jobs.filter((j) => j.saved) : tab === "all" ? data.jobs : ranked.slice(0, 10);
+  return (
+    <main className="wide">
+      <nav>{[["recommended", "recommended"], ["all", "all"], ["saved", "savedJobs"]].map(([id, label]) =>
+        <Link key={id} to={`#${id}`} aria-current={tab === id ? "page" : undefined}>{t(label)}</Link>)}</nav>
+      {!data.has_profile && <p className="draft">{t("noProfile")} <Link to="/profile">{t("profile")}</Link></p>}
+      {data.pending && <p className="draft">{t("analysing")}</p>}
+      {error && <p className="error" role="alert">{t(error)}</p>}
+      {shown.length === 0 && <p>{t("empty")}</p>}
+      {shown.map((j) => <Card key={j.id} job={j} toggle={toggle} />)}
+    </main>
+  );
+}
+
+export function JobDetail() {
+  const { t } = useTranslation();
+  const { id } = useParams();
+  const { data, error, toggle } = useJobs(`/jobs/${id}`);
+  const job = data?.jobs[0];
+  return (
+    <main className="wide">
+      <Link to="/jobs">← {t("recommended")}</Link>
+      {error && <p className="error" role="alert">{t(error)}</p>}
+      {job && <>
+        <Card job={job} toggle={toggle} full />
+        <p>{job.description}</p>
+        <p>{t("minYears")}: {job.min_years}</p>
+        {job.score && <section>
+          <h2>{t("why")}</h2>
+          {data.pending && <p className="draft">{t("analysing")}</p>}
+          {job.score.parts.map((p) => (
+            <div key={p.key}>
+              <label>{t(`${p.key}Part`)}: {p.points}/{p.max}<meter min={0} max={p.max || 1} value={p.points} /></label>
+              {p.status !== "ok" && <p className="muted">{t(p.status === "pending" ? "analysing" : p.status)}</p>}
+              {p.key === "skills" && <p>
+                {t("matched")} ({job.score!.matched.length}/{job.skills.length}): {job.score!.matched.join(", ") || "—"}<br />
+                {t("missing")}: {job.score!.missing.join(", ") || "—"}
+              </p>}
+            </div>
+          ))}
+        </section>}
+      </>}
+    </main>
+  );
+}

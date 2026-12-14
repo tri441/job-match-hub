@@ -48,3 +48,19 @@ They only show that the flow works; do not report F1 from them.
 | Admin side of UC6 (lock account, delete profile on request) | Phase 4, with UC9 |
 
 Also required: ethics clearance. NER training and evaluation are phase 7.
+
+## Phase 3: matching (AI 2, AI 3, UC7, UC14, UC15)
+
+    cd backend && source .venv/bin/activate
+    pip install -r requirements.txt -r requirements-ml.txt
+    alembic upgrade head
+    python -m app.embed_missing   # downloads the model on first run
+
+Restart the API and the worker afterwards. The worker also loads the model, so the first profile save is slow.
+Re-run `python -m app.embed_missing` after changing `EMBEDDING_MODEL` (.env) or if the queue was down.
+
+Scoring: skills and similarity count 0 when the profile lacks data. Experience, location and salary give full
+points when the job sets no requirement, and are excluded (weight shared) when the candidate leaves them blank.
+Weights and the similarity range are in `backend/config/scoring.yaml`; both are provisional.
+Embedding input is confirmed education, skills and experience only. Contact details and labelled personal
+lines are stripped, but a name typed inside free text is not detected.

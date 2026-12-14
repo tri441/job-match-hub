@@ -1,9 +1,12 @@
 from redis import Redis
 from rq import Queue, Worker
 
+from sqlalchemy import select, text
+
+from .ai import matching
 from .ai.cv_parsing import extract_text, parse
 from .core import Session, settings
-from .models import CvUpload
+from .models import CvUpload, Job, Profile
 
 
 def connection() -> Redis:
@@ -39,3 +42,42 @@ def parse_cv(user_id: int, path: str) -> None:
         _update(user_id, path, status="done", draft=parse(text))
     except Exception:
         _update(user_id, path, status="failed", error="unreadable")
+
+
+UPSERT = ("INSERT INTO {table} ({key}, model, embedding) VALUES (:id, :model, CAST(:vector AS vector)) "
+          "ON CONFLICT ({key}) DO UPDATE SET model = EXCLUDED.model, embedding = EXCLUDED.embedding")
+
+
+def enqueue_embed(user_id: int) -> None:
+    Queue("cv", connection=connection()).enqueue(embed_profile, user_id, job_timeout=1800)
+
+
+def embed_profile(user_id: int) -> None:
+    with Session() as db:
+        profile = db.get(Profile, user_id)
+    if not profile or not matching.profile_text(profile.data):
+        return
+    vector = str(matching.encode(matching.profile_text(profile.data), "query"))
+    with Session.begin() as db:
+        current = db.get(Profile, user_id, with_for_update=True)
+        if current and current.data == profile.data:  # not edited or deleted meanwhile
+            db.execute(text(UPSERT.format(table="profile_embeddings", key="user_id")),
+                       {"id": user_id, "model": settings.embedding_model, "vector": vector})
+
+
+def embed_missing() -> None:
+    with Session() as db:
+        have = "SELECT {key} FROM {table} WHERE model = :model"
+        params = {"model": settings.embedding_model}
+        done_jobs = set(db.scalars(text(have.format(key="job_id", table="job_embeddings")), params))
+        done_users = set(db.scalars(text(have.format(key="user_id", table="profile_embeddings")), params))
+        jobs = [j for j in db.scalars(select(Job)) if j.id not in done_jobs]
+        users = [p.user_id for p in db.scalars(select(Profile)) if p.user_id not in done_users]
+    for job in jobs:
+        vector = str(matching.encode("\n".join([job.title, job.description, ", ".join(job.skills)]), "passage"))
+        with Session.begin() as db:
+            db.execute(text(UPSERT.format(table="job_embeddings", key="job_id")),
+                       {"id": job.id, "model": settings.embedding_model, "vector": vector})
+    for user_id in users:
+        embed_profile(user_id)
+    print(f"Embedded {len(jobs)} jobs, checked {len(users)} profiles")

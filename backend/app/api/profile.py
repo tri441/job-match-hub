@@ -56,6 +56,10 @@ def save(data: ProfileIn, user: User = Depends(candidate)):
             cv.draft = None
         # A stored embedding would now be stale.
         db.execute(text("DELETE FROM profile_embeddings WHERE user_id = :id"), {"id": user.id})
+    try:
+        worker.enqueue_embed(user.id)
+    except Exception:
+        pass  # app.embed_missing fills the gap
     return {}
 
 
@@ -65,7 +69,7 @@ def erase(user: User = Depends(candidate)):
         cv = db.get(CvUpload, user.id, with_for_update=True)
         if cv:
             remove_file(cv.path)
-        for table in ("profile_embeddings", "cv_uploads", "profiles"):
+        for table in ("saved_jobs", "job_views", "profile_embeddings", "cv_uploads", "profiles"):
             db.execute(text(f"DELETE FROM {table} WHERE user_id = :id"), {"id": user.id})
     return {}
 

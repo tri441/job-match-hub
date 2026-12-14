@@ -1,0 +1,61 @@
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import delete, select, text
+
+from ..ai import matching
+from ..core import Session, settings
+from ..models import Job, JobView, Profile, SavedJob, User
+from .profile import candidate
+
+router = APIRouter(prefix="/jobs")
+NEAREST = text("""SELECT j.job_id, 1 - (j.embedding <=> p.embedding) FROM job_embeddings j
+    JOIN profile_embeddings p ON p.model = j.model WHERE p.user_id = :id AND j.model = :model
+    ORDER BY j.embedding <=> p.embedding LIMIT :limit""")
+
+
+def present(db, user_id: int, jobs: list[Job], limit: int = 100):
+    profile = db.get(Profile, user_id)
+    cosine = dict(db.execute(NEAREST, {"id": user_id, "model": settings.embedding_model, "limit": limit}).all())
+    saved = set(db.scalars(select(SavedJob.job_id).where(SavedJob.user_id == user_id)))
+    items = [{"id": j.id, "title": j.title, "company": j.company, "location": j.location, "salary": j.salary_million_vnd,
+              "min_years": j.min_years, "skills": j.skills, "description": j.description, "saved": j.id in saved,
+              "score": matching.score(profile.data, j, cosine.get(j.id)) if profile else None} for j in jobs]
+    pending = any(p["status"] == "pending" for i in items if i["score"] for p in i["score"]["parts"])
+    return {"has_profile": bool(profile), "pending": pending, "jobs": items}
+
+
+def find(db, job_id: int) -> Job:
+    job = db.get(Job, job_id)
+    if not job:
+        raise HTTPException(404, "job_not_found")
+    return job
+
+
+@router.get("")
+def listing(user: User = Depends(candidate)):
+    with Session() as db:
+        jobs = list(db.scalars(select(Job).order_by(Job.id.desc())))
+        # Every job is returned for browsing, so every job needs its similarity.
+        return present(db, user.id, jobs, limit=len(jobs))
+
+
+@router.get("/{job_id}")
+def detail(job_id: int, user: User = Depends(candidate)):
+    with Session.begin() as db:
+        job = find(db, job_id)
+        db.add(JobView(user_id=user.id, job_id=job_id))
+        return present(db, user.id, [job], limit=10_000)
+
+
+@router.put("/{job_id}/save")
+def save(job_id: int, user: User = Depends(candidate)):
+    with Session.begin() as db:
+        find(db, job_id)
+        db.merge(SavedJob(user_id=user.id, job_id=job_id))
+    return {}
+
+
+@router.delete("/{job_id}/save")
+def unsave(job_id: int, user: User = Depends(candidate)):
+    with Session.begin() as db:
+        db.execute(delete(SavedJob).where(SavedJob.user_id == user.id, SavedJob.job_id == job_id))
+    return {}

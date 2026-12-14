@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     smtp_host: str = "localhost"
     smtp_port: int = 1025
     seed_password: str = ""
+    embedding_model: str = "intfloat/multilingual-e5-base"
     redis_url: str = "redis://localhost:6380"
     upload_dir: Path = ROOT / "backend/uploads"
 
@@ -23,9 +24,14 @@ engine = create_engine(settings.database_url, pool_pre_ping=True)
 Session = sessionmaker(engine, expire_on_commit=False)
 
 
-def load_weights(path: Path = ROOT / "backend/config/scoring.yaml") -> dict[str, int]:
-    weights = yaml.safe_load(path.read_text())["weights"]
+def load_config(path: Path = ROOT / "backend/config/scoring.yaml") -> dict:
+    config = yaml.safe_load(path.read_text(encoding="utf-8"))
+    weights, (low, high) = config["weights"], config["semantic_calibration"]
     expected = {"skills", "semantic", "experience", "location", "salary"}
-    if set(weights) != expected or sum(weights.values()) != 100 or min(weights.values()) < 0:
-        raise ValueError("scoring weights must cover all components and total 100")
-    return weights
+    if set(weights) != expected or sum(weights.values()) != 100 or min(weights.values()) < 0 or not low < high:
+        raise ValueError("invalid scoring configuration")
+    return config
+
+
+def load_weights() -> dict[str, int]:
+    return load_config()["weights"]
