@@ -96,3 +96,14 @@ No migration; restart API and worker. Job pages list missing required skills; th
 `python -m app.export_eval` also writes `eval/ai5_skill_gap.csv` (10 synthetic pairs) for the manual check.
 Skill names are normalised with `backend/config/skills.yaml`; unknown synonyms show up as missing.
 Tests run without `.env` (CI): `tests/conftest.py` supplies a test password.
+
+## Phase 5c: candidate suggestions (AI 6)
+
+    cd backend && alembic upgrade head          # turns every existing visibility consent OFF
+    python -m app.seed_candidates               # synthetic candidates ung-vien-1..6@example.com
+
+Restart API and worker. Verified employers open *Suggested candidates* on their own open postings: at most 10
+consenting candidates matching at least one skill, scored on skills, similarity and experience only.
+
+**Known limitation:** anonymity is not guaranteed. With few candidates, the skill set and score can point to a
+person, and an employer can vary a posting's skills to learn more about one anonymous candidate. Views are not logged.

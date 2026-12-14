@@ -75,6 +75,7 @@ export default function Profile() {
         <label>{t("salary")}<input name="salary" type="number" min={0} max={10000} defaultValue={value.salary_million_vnd ?? ""} /></label>
         <label>{t("years")}<input name="years" type="number" min={0} max={60} defaultValue={value.years ?? ""} /></label>
         <label className="check"><input name="visible" type="checkbox" defaultChecked={value.visible_to_employers} />{t("visible")}</label>
+        <p className="draft">{t("visibleNotice")}</p>
         <button>{t("save")}</button>
       </form>
       {message && <p role="status">{t(message)}</p>}

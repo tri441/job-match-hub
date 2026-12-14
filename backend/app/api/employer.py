@@ -7,6 +7,7 @@ from sqlalchemy import select, text
 from .. import worker
 from ..core import Session, settings
 from ..models import Job, User
+from ..services.candidates import suggest
 from .auth import current_user
 
 router = APIRouter(prefix="/employer/jobs")
@@ -84,3 +85,16 @@ def set_status(job_id: int, data: StatusIn, user: User = Depends(employer)):
     with Session.begin() as db:
         own(db, job_id, user).status = data.status
     return {}
+
+
+@router.get("/{job_id}/candidates")
+def candidates(job_id: int, user: User = Depends(employer)):
+    with Session() as db:
+        job = db.get(Job, job_id)
+        if not job or job.employer_id != user.id:
+            raise HTTPException(404, "job_not_found")
+        if not user.employer_verified:
+            raise HTTPException(403, "employer_unverified")
+        if job.status != "open" or job.hidden:
+            raise HTTPException(409, "job_not_open")
+        return suggest(db, job)

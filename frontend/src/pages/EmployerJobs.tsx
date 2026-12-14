@@ -1,5 +1,5 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { api } from "../api";
 
@@ -59,6 +59,7 @@ export default function EmployerJobs() {
               <div>
                 <h2>{j.title}</h2>
                 <p className="muted">{j.company} · {t(j.status === "open" ? "statusOpen" : "statusClosed")}{j.hidden && ` · ${t("report_hidden")}`}{!j.indexed && ` · ${t("indexing")}`}</p>
+                {data.verified && j.status === "open" && !j.hidden && <p><Link to={`/employer/jobs/${j.id}/candidates`}>{t("suggested")}</Link></p>}
                 <button onClick={() => setEditing(j)}>{t("editJob")}</button>{" "}
                 <button onClick={() => api(`/employer/jobs/${j.id}/status`, { status: j.status === "open" ? "closed" : "open" }, "PUT").then(load).catch(fail)}>
                   {t(j.status === "open" ? "closeJob" : "reopenJob")}

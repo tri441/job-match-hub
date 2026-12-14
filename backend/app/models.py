@@ -31,6 +31,7 @@ class Token(Base):
 
 class Profile(Base):
     __tablename__ = "profiles"
+    visibility_consented_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     data: Mapped[dict] = mapped_column(JSON)
 

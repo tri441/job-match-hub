@@ -1,6 +1,7 @@
 import io
 import uuid
 import zipfile
+from datetime import datetime, timezone
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile
@@ -48,7 +49,13 @@ def read(user: User = Depends(candidate)):
 @router.put("")
 def save(data: ProfileIn, user: User = Depends(candidate)):
     with Session.begin() as db:
-        db.merge(Profile(user_id=user.id, data=data.model_dump()))
+        profile = db.get(Profile, user.id, with_for_update=True) or Profile(user_id=user.id)
+        profile.data = data.model_dump()
+        if not data.visible_to_employers:
+            profile.visibility_consented_at = None
+        elif not profile.visibility_consented_at:
+            profile.visibility_consented_at = datetime.now(timezone.utc)
+        db.add(profile)
         cv = db.get(CvUpload, user.id)
         if cv:
             cv.draft = None

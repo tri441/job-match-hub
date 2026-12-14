@@ -44,7 +44,7 @@ def skill_gap(mine_raw: list[str], required: list[str]) -> tuple[list[str], list
     return [s for s in required if canonical(s) in mine], [s for s in required if canonical(s) not in mine]
 
 
-def score(profile: dict, job, cosine: float | None) -> dict:
+def score(profile: dict, job, cosine: float | None, keys: tuple[str, ...] | None = None) -> dict:
     config = load_config()
     low, high = config["semantic_calibration"]
     mine = {canonical(s) for s in profile.get("skills", [])}
@@ -73,6 +73,9 @@ def score(profile: dict, job, cosine: float | None) -> dict:
         parts["salary"] = (1, "no_requirement")
     else:
         parts["salary"] = (None, "not_provided") if salary is None else (min(1, job.salary_million_vnd / salary) if salary else 1, "ok")
+
+    if keys:
+        parts = {k: parts[k] for k in keys}
 
     # Integer maxima summing to 100 over the counted parts (largest remainder).
     active = {k: config["weights"][k] for k, (s, _) in parts.items() if s is not None}
