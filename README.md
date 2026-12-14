@@ -77,3 +77,9 @@ listening; the first start downloads the virus database. ClamAV needs a few GB o
 `alembic upgrade head`, then restart API and worker. Uploads are refused while the scanner is not ready.
 
 Test file (harmless EICAR test string): `cd backend && python -m app.make_test_virus`
+
+## Phase 4c: feedback (UC10)
+
+Run `alembic upgrade head`, then restart the API. Candidates and employers rate the system (1–5) at `/feedback`;
+administrators see the list and average under *Administration > Feedback*, without names or emails.
+Deleting a job seeker profile (UC13) removes their feedback. Moderation reports are kept as an audit trail.

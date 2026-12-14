@@ -112,3 +112,14 @@ def review(report_id: int, data: Action):
 @router.get("/config")
 def config():
     return load_config()
+
+
+@router.get("/feedback")
+def feedback():
+    # Role only, no identity: enough to evaluate service quality.
+    query = text("""SELECT f.id, u.role, f.rating, f.topic, f.comment, f.created_at
+        FROM feedback f JOIN users u ON u.id = f.user_id ORDER BY f.id DESC""")
+    with Session() as db:
+        items = [dict(row) for row in db.execute(query).mappings()]
+    average = round(sum(i["rating"] for i in items) / len(items), 1) if items else None
+    return {"average": average, "count": len(items), "items": items}

@@ -78,7 +78,7 @@ export default function Profile() {
         <button>{t("save")}</button>
       </form>
       {message && <p role="status">{t(message)}</p>}
-      {(profile || cv) && (asking
+      {(asking
         ? <p>{t("confirmRemove")} <button onClick={() => run(api("/profile", undefined, "DELETE")).then(() => { setAsking(false); setVersion(version + 1); })}>{t("yes")}</button> <button onClick={() => setAsking(false)}>{t("no")}</button></p>
         : <p><button onClick={() => setAsking(true)}>{t("remove")}</button></p>)}
     </main>

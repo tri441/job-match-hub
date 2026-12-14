@@ -5,10 +5,11 @@ import { api } from "../api";
 
 type Account = { id: number; email: string; role: string; locked: boolean; employer_verified: boolean; has_profile: boolean };
 type Report = { id: number; title: string; company: string; description: string; hidden: boolean; reason: string; detail: string; status: string };
+type Feedbacks = { average: number | null; count: number; items: { id: number; role: string; rating: number; topic: string; comment: string; created_at: string }[] };
 type Config = { weights: Record<string, number>; semantic_calibration: number[] };
 
 export default function Admin() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const go = useNavigate();
   const tab = useLocation().hash.slice(1) || "users";
   const [loaded, setLoaded] = useState<{ tab: string; data: unknown }>();
@@ -22,7 +23,7 @@ export default function Admin() {
   return (
     <main className="wide">
       <h1>{t("adminPanel")}</h1>
-      <nav>{["users", "reports", "config"].map((id) => <Link key={id} to={`#${id}`} aria-current={tab === id ? "page" : undefined}>{t(`tab_${id}`)}</Link>)}</nav>
+      <nav>{["users", "reports", "feedback", "config"].map((id) => <Link key={id} to={`#${id}`} aria-current={tab === id ? "page" : undefined}>{t(`tab_${id}`)}</Link>)}</nav>
       {error && <p className="error" role="alert">{t(error)}</p>}
       {data && tab === "users" ? (data as Account[]).map((u) => (
         <article key={u.id}><div>
@@ -45,6 +46,16 @@ export default function Admin() {
           <button onClick={() => run(`/admin/reports/${r.id}`, { action: r.hidden ? "restore" : "hide" })}>{t(r.hidden ? "restore" : "hide")}</button>
         </div></article>
       )) : null}
+      {data && tab === "feedback" ? <section>
+        <p><strong>{t("average")}: {(data as Feedbacks).average ?? "—"} / 5</strong> ({(data as Feedbacks).count})</p>
+        {(data as Feedbacks).items.map((i) => (
+          <article key={i.id}><div>
+            <strong>{i.rating} ★ · {t(`topic_${i.topic}`)}</strong>
+            <p className="muted">{t(i.role)} · {new Date(i.created_at).toLocaleDateString(i18n.language)}</p>
+            <p>{i.comment}</p>
+          </div></article>
+        ))}
+      </section> : null}
       {data && tab === "config" ? <section>
         <p className="muted">{t("readOnly")}</p>
         <ul>{Object.entries((data as Config).weights).map(([k, v]) => <li key={k}>{t(`${k}Part`)}: {v}</li>)}</ul>

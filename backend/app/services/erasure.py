@@ -13,5 +13,5 @@ def erase_profile(db, user_id: int) -> None:
     cv = db.get(CvUpload, user_id, with_for_update=True)
     if cv:
         remove_file(cv.path)
-    for table in ("saved_jobs", "job_views", "profile_embeddings", "cv_uploads", "profiles"):
+    for table in ("feedback", "saved_jobs", "job_views", "profile_embeddings", "cv_uploads", "profiles"):
         db.execute(text(f"DELETE FROM {table} WHERE user_id = :id"), {"id": user_id})

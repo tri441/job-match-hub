@@ -16,6 +16,7 @@ export default function Home() {
       {user.role === "candidate" && <p><Link to="/jobs">{t("recommended")}</Link><br /><Link to="/profile">{t("profile")}</Link></p>}
       {user.role === "employer" && <p><Link to="/employer">{t("myJobs")}</Link></p>}
       {user.role === "admin" && <p><Link to="/admin">{t("adminPanel")}</Link></p>}
+      {user.role !== "admin" && <p><Link to="/feedback">{t("feedback")}</Link></p>}
       <button onClick={() => api("/auth/logout", {}).then(() => go("/login"))}>{t("logout")}</button>
     </main>
   );
