@@ -7,6 +7,7 @@ from sqlalchemy import delete, select, text
 from ..ai import matching
 from ..core import Session, settings
 from ..services.auth import limit
+from ..services.similar import has_embedding, similar_jobs
 from ..models import Job, JobView, Profile, SavedJob, User
 from .profile import candidate
 
@@ -73,6 +74,13 @@ def report(job_id: int, data: Report, user: User = Depends(candidate)):
     if not added:
         raise HTTPException(409, "already_reported")
     return {}
+
+
+@router.get("/{job_id}/similar")
+def similar(job_id: int, user: User = Depends(candidate)):
+    with Session() as db:
+        find(db, job_id, user.id)
+        return {"pending": not has_embedding(db, job_id), "jobs": similar_jobs(db, job_id)}
 
 
 @router.put("/{job_id}/save")

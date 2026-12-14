@@ -83,3 +83,9 @@ Test file (harmless EICAR test string): `cd backend && python -m app.make_test_v
 Run `alembic upgrade head`, then restart the API. Candidates and employers rate the system (1–5) at `/feedback`;
 administrators see the list and average under *Administration > Feedback*, without names or emails.
 Deleting a job seeker profile (UC13) removes their feedback. Moderation reports are kept as an audit trail.
+
+## Phase 5a: similar jobs (AI 4)
+
+No migration; restart the API. Job pages list up to 5 open postings closest in embedding cosine similarity.
+Appendix C export (20 seed vacancies, judge the last column by hand): `cd backend && python -m app.export_eval`
+writes `eval/ai4_similar.csv` and will not overwrite it without `--force`.

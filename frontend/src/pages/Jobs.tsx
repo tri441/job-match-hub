@@ -59,6 +59,7 @@ function Card({ job, toggle, full }: { job: Job; toggle: (j: Job) => void; full?
         {full ? <h1>{job.title}</h1> : <h2><Link to={`/jobs/${job.id}`}>{job.title}</Link></h2>}
         <p className="muted">{job.closed && <strong>{t("statusClosed")} · </strong>}{job.company} · {job.location} · {job.salary ? `${job.salary} ${t("million")}` : t("negotiable")}</p>
         <button onClick={() => toggle(job)} aria-pressed={job.saved}>{t(job.saved ? "unsaveJob" : "saveJob")}</button>
+        {job.saved && !full && <> <Link to={`/jobs/${job.id}#similar`}>{t("viewSimilar")}</Link></>}
       </div>
     </article>
   );
@@ -85,9 +86,39 @@ export function JobList() {
   );
 }
 
-export function JobDetail() {
+type Similar = { pending: boolean; jobs: { id: number; title: string; company: string; location: string; salary: number }[] };
+
+function SimilarJobs({ jobId }: { jobId: string }) {
   const { t } = useTranslation();
+  const { hash } = useLocation();
+  const [data, setData] = useState<Similar>();
+  const [error, setError] = useState("");
+  useEffect(() => { api(`/jobs/${jobId}/similar`).then(setData).catch((e: Error) => setError(e.message)); }, [jobId]);
+  useEffect(() => { if (data && hash === "#similar") document.getElementById("similar")?.scrollIntoView(); }, [data, hash]);
+  return (
+    <section id="similar">
+      <h2>{t("similarJobs")}</h2>
+      {error && <p className="error" role="alert">{t(error)}</p>}
+      {data?.pending && <p className="draft">{t("similarPending")}</p>}
+      {data && !data.pending && data.jobs.length === 0 && <p>{t("empty")}</p>}
+      <ul>{data?.jobs.map((j) => (
+        <li key={j.id}><Link to={`/jobs/${j.id}`}>{j.title}</Link>
+          <span className="muted"> · {j.company} · {j.location} · {j.salary ? `${j.salary} ${t("million")}` : t("negotiable")}</span></li>
+      ))}</ul>
+    </section>
+  );
+}
+
+// The key gives each posting fresh state when moving between similar jobs.
+export function JobDetail() {
   const { id } = useParams();
+  return <Detail key={id} id={id!} />;
+}
+
+function Detail({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const { hash } = useLocation();
+  useEffect(() => { if (!hash) window.scrollTo(0, 0); }, [hash]);
   const { data, error, toggle } = useJobs(`/jobs/${id}`);
   const job = data?.jobs[0];
   return (
@@ -112,6 +143,7 @@ export function JobDetail() {
             </div>
           ))}
         </section>}
+        <SimilarJobs jobId={id} />
         <ReportForm jobId={job.id} />
       </>}
     </main>

@@ -71,6 +71,8 @@ const text: Record<string, [string, string]> = {
   sendFeedback: ["Gửi", "Send"], feedbackSent: ["Cảm ơn bạn. Phản hồi đã được ghi lại.", "Thank you. Your feedback has been recorded."],
   topic_recommendations: ["Chất lượng gợi ý", "Recommendation quality"], topic_experience: ["Trải nghiệm hệ thống", "System experience"], topic_other: ["Khác", "Other"],
   tab_feedback: ["Phản hồi", "Feedback"], average: ["Điểm trung bình", "Average rating"],
+  similarJobs: ["Việc làm tương tự", "Similar jobs"], viewSimilar: ["Xem việc tương tự", "See similar jobs"],
+  similarPending: ["Tin này đang được xử lý, chưa có gợi ý tương tự.", "This posting is still being processed, so there are no similar jobs yet."],
   failed: ["Chưa thực hiện được. Kiểm tra thông tin rồi thử lại.", "That did not work. Check your details and try again."],
 };
 const pick = (n: 0 | 1) => ({ translation: Object.fromEntries(Object.entries(text).map(([k, v]) => [k, v[n]])) });
