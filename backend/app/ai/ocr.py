@@ -1,29 +1,157 @@
-"""OCR fallback for PDFs without a text layer (Tesseract, Vietnamese and English)."""
+"""OCR fallback for scanned CV pages (Tesseract, Vietnamese and English).
+
+Only pages whose text layer is too short are read. Nothing is cut silently and no CV text is logged:
+log lines carry page numbers, resolutions, counts and durations only."""
+import argparse
+import logging
+import sys
+import time
+import unicodedata
+from dataclasses import dataclass
 from pathlib import Path
 
+import pdfplumber
 import pypdfium2
 import pytesseract
+from pytesseract import Output
 
-MAX_PAGES = 10
-MAX_SIDE = 3500  # pixels; bounds memory for oversized pages
+from ..core import load_ocr_config
+from .vi_text import diacritic_counts
+
+log = logging.getLogger("app.ocr")
+# Third-party DEBUG output can contain document content (pdfminer logs parsed tokens), so keep it off
+# even when the whole application runs at DEBUG.
+for _name in ("pdfminer", "pdfplumber", "PIL", "pytesseract"):
+    logging.getLogger(_name).setLevel(logging.WARNING)
+_now = time.monotonic
 
 
-class OcrUnavailable(RuntimeError):
+class OcrError(RuntimeError):
+    code = "unreadable"
+
+
+class OcrUnavailable(OcrError):
     """Tesseract or one of its language packs is missing."""
+    code = "ocr_unavailable"
 
 
-def ocr_pdf(path: Path) -> str:
-    pdf = pypdfium2.PdfDocument(path)
+class OcrTimeout(OcrError):
+    code = "ocr_timeout"
+
+
+class TooManyPages(OcrError):
+    code = "too_many_pages"
+
+
+@dataclass
+class Reading:
+    dpi: int
+    text: str
+    confidence: float
+    valid: int
+    invalid: int
+
+    @property
+    def key(self) -> tuple:
+        # More correctly accented words win, then Tesseract's confidence, then the faster resolution.
+        return (self.valid - self.invalid, self.confidence, -self.dpi)
+
+
+def config() -> dict:
+    return load_ocr_config()
+
+
+def useful_chars(text: str) -> int:
+    return sum(c.isalnum() for c in text)
+
+
+def page_layers(path: Path) -> list[str]:
+    with pdfplumber.open(path) as pdf:
+        limit = config()["max_pages"]
+        if len(pdf.pages) > limit:
+            raise TooManyPages(f"{len(pdf.pages)} pages")
+        return [page.extract_text() or "" for page in pdf.pages]
+
+
+def _render(page, dpi: int, max_side: int):
+    scale = min(dpi / 72, max_side / max(page.get_size()))
+    return page.render(scale=scale).to_pil()
+
+
+def _recognise(image, languages: str, timeout: float) -> tuple[str, float]:
     try:
-        texts = []
-        for index in range(min(len(pdf), MAX_PAGES)):
-            page = pdf[index]
-            scale = min(300 / 72, MAX_SIDE / max(page.get_size()))
-            image = page.render(scale=scale).to_pil()
-            try:
-                texts.append(pytesseract.image_to_string(image, lang="vie+eng", timeout=60))
-            except (pytesseract.TesseractNotFoundError, pytesseract.TesseractError) as error:
-                raise OcrUnavailable(str(error)) from error
-        return "\n".join(texts)
-    finally:
-        pdf.close()
+        data = pytesseract.image_to_data(image, lang=languages, output_type=Output.DICT, timeout=timeout)
+    except RuntimeError as error:
+        if "timeout" in str(error).lower():
+            raise OcrTimeout("tesseract call timed out") from None
+        raise
+    except (pytesseract.TesseractNotFoundError, pytesseract.TesseractError):
+        raise OcrUnavailable("tesseract or language data missing") from None
+    lines: dict[tuple, list[str]] = {}
+    confidences = []
+    for word, conf, *place in zip(data["text"], data["conf"], data["block_num"], data["par_num"], data["line_num"]):
+        if word.strip():
+            lines.setdefault(tuple(place), []).append(word)
+            if float(conf) >= 0:
+                confidences.append(float(conf) / 100)
+    text = "\n".join(" ".join(words) for words in lines.values())
+    return unicodedata.normalize("NFC", text), sum(confidences) / len(confidences) if confidences else 0.0
+
+
+def readings(page, cfg: dict, deadline: float, number: int) -> list[Reading]:
+    found = []
+    for dpi in cfg["dpis"]:
+        remaining = deadline - _now()
+        if remaining <= 0:
+            raise OcrTimeout("total OCR budget used")
+        started = _now()
+        text, confidence = _recognise(_render(page, dpi, cfg["max_side_pixels"]), cfg["languages"], min(cfg["timeout_seconds"], remaining))
+        valid, invalid = diacritic_counts(text)
+        found.append(Reading(dpi, text, confidence, valid, invalid))
+        log.info("ocr page=%d dpi=%d seconds=%.1f chars=%d accented_valid=%d accented_invalid=%d confidence=%.2f",
+                 number, dpi, _now() - started, useful_chars(text), valid, invalid, confidence)
+    return found
+
+
+def read_pdf(path: Path) -> str:
+    """Text layer where a page has one, OCR for the other pages, in page order."""
+    cfg = config()
+    pages = page_layers(path)
+    scans = [i for i, layer in enumerate(pages) if useful_chars(layer) < cfg["min_page_chars"]]
+    if scans:
+        deadline = _now() + cfg["total_budget_seconds"]
+        pdf = pypdfium2.PdfDocument(path)
+        try:
+            for index in scans:
+                best = max(readings(pdf[index], cfg, deadline, index + 1), key=lambda r: r.key)
+                pages[index] = best.text if useful_chars(best.text) >= cfg["min_page_chars"] else ""
+                log.info("ocr page=%d chosen_dpi=%d", index + 1, best.dpi)
+        finally:
+            pdf.close()
+    return "\n".join(pages)
+
+
+def check() -> int:
+    """Environment check for developers. Prints no CV content."""
+    cfg = config()
+    print("config:", cfg)
+    try:
+        print("tesseract:", pytesseract.get_tesseract_version())
+        installed = set(pytesseract.get_languages())
+    except pytesseract.TesseractNotFoundError:
+        print("tesseract not found: brew install tesseract tesseract-lang")
+        return 1
+    missing = set(cfg["languages"].split("+")) - installed
+    print("languages available:", ", ".join(sorted(installed)))
+    if missing:
+        print("missing language data:", ", ".join(sorted(missing)), "(brew install tesseract-lang)")
+        return 1
+    print("OK")
+    return 0
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="OCR environment check")
+    parser.add_argument("--check", action="store_true", required=True)
+    parser.parse_args()
+    sys.exit(check())

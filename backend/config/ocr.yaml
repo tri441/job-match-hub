@@ -1,0 +1,8 @@
+# OCR fallback for scanned CV pages. Validated at start-up (app.core.load_ocr_config).
+min_page_chars: 30        # letters and digits a text layer needs per page, otherwise the page is OCR'd
+max_pages: 10             # longer PDFs are rejected, never cut
+timeout_seconds: 60       # one Tesseract call
+total_budget_seconds: 540 # all OCR for one CV; must stay below the RQ job timeout
+dpis: [200, 300]          # every scan page is read at each of these and the better reading is kept
+languages: vie+eng
+max_side_pixels: 3500     # bounds memory for oversized pages

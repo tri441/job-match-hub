@@ -5,13 +5,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from .api import admin, auth, employer, feedback, jobs, profile
-from .core import load_weights, settings
+from .core import load_ocr_config, load_weights, settings
 from .seed import seed
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     load_weights()
+    load_ocr_config()
     seed()
     yield
 

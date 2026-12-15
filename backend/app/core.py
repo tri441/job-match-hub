@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 import yaml
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -37,3 +38,19 @@ def load_config(path: Path = ROOT / "backend/config/scoring.yaml") -> dict:
 
 def load_weights() -> dict[str, int]:
     return load_config()["weights"]
+
+
+CV_JOB_TIMEOUT = 720  # seconds, RQ job timeout for CV parsing
+
+
+def load_ocr_config(path: Path = ROOT / "backend/config/ocr.yaml") -> dict:
+    config = yaml.safe_load(path.read_text(encoding="utf-8"))
+    integer = lambda key, low, high: isinstance(config.get(key), int) and not isinstance(config.get(key), bool) and low <= config[key] <= high
+    dpis = config.get("dpis")
+    checks = [integer("min_page_chars", 1, 10_000), integer("max_pages", 1, 100), integer("timeout_seconds", 1, 600),
+              integer("total_budget_seconds", 1, CV_JOB_TIMEOUT - 60), integer("max_side_pixels", 500, 10_000),
+              isinstance(dpis, list) and bool(dpis) and all(isinstance(d, int) and 72 <= d <= 600 for d in dpis),
+              isinstance(config.get("languages"), str) and re.fullmatch(r"[a-z_]+(\+[a-z_]+)*", config["languages"]) is not None]
+    if not all(checks) or config["total_budget_seconds"] < config["timeout_seconds"]:
+        raise ValueError("invalid OCR configuration")
+    return config

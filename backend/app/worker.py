@@ -5,8 +5,8 @@ from sqlalchemy import select, text
 
 from .ai import matching
 from .ai.cv_parsing import extract_text, parse
-from .ai.ocr import OcrUnavailable
-from .core import Session, settings
+from .ai.ocr import OcrError, config, log, useful_chars
+from .core import CV_JOB_TIMEOUT, Session, settings
 from .models import CvUpload, Job, Profile
 
 
@@ -15,7 +15,7 @@ def connection() -> Redis:
 
 
 def enqueue(user_id: int, path: str) -> None:
-    Queue("cv", connection=connection()).enqueue(parse_cv, user_id, path, job_timeout=720)
+    Queue("cv", connection=connection()).enqueue(parse_cv, user_id, path, job_timeout=CV_JOB_TIMEOUT)
 
 
 def worker_online() -> bool:
@@ -37,13 +37,16 @@ def parse_cv(user_id: int, path: str) -> None:
     _update(user_id, path, status="processing")
     try:
         text = extract_text(settings.upload_dir / path)
-        if len(text.strip()) < 30:
+        if useful_chars(text) < config()["min_page_chars"]:
+            log.warning("cv failed code=no_text")
             _update(user_id, path, status="failed", error="no_text")
             return
         _update(user_id, path, status="done", draft=parse(text))
-    except OcrUnavailable:
-        _update(user_id, path, status="failed", error="ocr_unavailable")
-    except Exception:
+    except OcrError as error:  # only the error class is logged, never its message or any CV text
+        log.warning("cv failed code=%s", error.code)
+        _update(user_id, path, status="failed", error=error.code)
+    except Exception as error:
+        log.warning("cv failed code=unreadable type=%s", type(error).__name__)
         _update(user_id, path, status="failed", error="unreadable")
 
 

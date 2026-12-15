@@ -6,10 +6,9 @@ from functools import lru_cache
 from pathlib import Path
 
 import docx
-import pdfplumber
 import yaml
 
-from .ocr import ocr_pdf
+from .ocr import read_pdf
 
 HEADINGS = {
     "education": r"học vấn|trình độ học vấn|education",
@@ -29,12 +28,35 @@ def skill_dictionary() -> dict[str, str]:
     return {alias.lower(): name for name, aliases in data.items() for alias in [name, *aliases]}
 
 
+def _fold(text: str) -> str:
+    plain = "".join(c for c in unicodedata.normalize("NFD", text.lower()) if unicodedata.category(c) != "Mn")
+    return plain.replace("đ", "d")
+
+
+FOLDED_LABEL = re.compile(
+    r"^[\s\W]*(ngay sinh|nam sinh|gioi tinh|hon nhan|tinh trang hon nhan|dia chi|so dien thoai|dien thoai|sdt|di dong|"
+    r"date of birth|dob|birthday|gender|sex|marital status|address|phone|mobile|tel|e-?mail|facebook|linkedin|zalo|skype|"
+    r"cccd|cmnd|passport|quoc tich|nationality|ton giao|religion)\b|\b(ngay sinh|gioi tinh|dia chi|dien thoai|date of birth)\s*:")
+EMAIL_LIKE = re.compile(r"[\w.+-]+\s*[@©]\s*[\w-]+(?:\s*\.\s*\w+)+|\bwww\s*\.|https?\s*:\s*/\s*/")
+PHONE_LIKE = re.compile(r"(?:\+?84|0)(?:[ .\-]?\d){9,10}")
+DATE_ONLY = re.compile(r"\s*\d{1,2}\s*[/.\-]\s*\d{1,2}\s*[/.\-]\s*(?:19|20)\d{2}\s*")
+OCR_DIGITS = str.maketrans("OoIl", "0011")
+
+
+def is_personal(line: str) -> bool:
+    """Personal-data line, tolerant of OCR slips: lost accents, split e-mails, O/0 and l/1 mix-ups."""
+    return bool(PERSONAL.search(line) or FOLDED_LABEL.search(_fold(line)) or EMAIL_LIKE.search(line)
+                or PHONE_LIKE.search(line.translate(OCR_DIGITS)) or DATE_ONLY.fullmatch(line))
+
+
+def redact_text(text: str) -> str:
+    """Drop personal-data lines from every text source (text layer, DOCX, OCR) before anything else sees it."""
+    return "\n".join(line for line in text.split("\n") if not is_personal(line))
+
+
 def extract_text(path: Path) -> str:
     if path.suffix == ".pdf":
-        with pdfplumber.open(path) as pdf:
-            text = "\n".join(page.extract_text() or "" for page in pdf.pages[:10])
-        if len(text.strip()) < 30:  # no text layer: treat as a scan
-            text = ocr_pdf(path)
+        text = read_pdf(path)
     else:
         with zipfile.ZipFile(path) as z:
             if sum(i.file_size for i in z.infolist()) > 20_000_000:
@@ -43,7 +65,7 @@ def extract_text(path: Path) -> str:
         lines = [p.text for p in document.paragraphs]
         lines += [c.text for t in document.tables for r in t.rows for c in r.cells]
         text = "\n".join(lines)
-    return unicodedata.normalize("NFC", text)
+    return redact_text(unicodedata.normalize("NFC", text))
 
 
 def parse(text: str) -> dict[str, list[str]]:
