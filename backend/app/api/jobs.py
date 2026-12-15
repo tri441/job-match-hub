@@ -1,8 +1,9 @@
+from datetime import date
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Cookie, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, select, text
+from sqlalchemy import delete, func, select, text
 
 from .. import worker
 from ..ai import matching
@@ -10,6 +11,7 @@ from ..core import Session, settings
 from ..services.auth import limit
 from ..services.similar import has_embedding, similar_jobs
 from ..models import CvUpload, Job, JobView, Profile, SavedJob, User
+from .auth import current_user
 from .profile import candidate
 
 router = APIRouter(prefix="/jobs")
@@ -18,18 +20,37 @@ NEAREST = text("""SELECT j.job_id, 1 - (j.embedding <=> p.embedding) FROM job_em
     ORDER BY j.embedding <=> p.embedding LIMIT :limit""")
 
 
-def present(db, user_id: int, jobs: list[Job], limit: int = 100):
-    profile = db.get(Profile, user_id)
-    cosine = dict(db.execute(NEAREST, {"id": user_id, "model": settings.embedding_model, "limit": limit}).all())
-    saved = set(db.scalars(select(SavedJob.job_id).where(SavedJob.user_id == user_id)))
-    items = [{"id": j.id, "title": j.title, "company": j.company, "location": j.location, "salary": j.salary_million_vnd,
-              "min_years": j.min_years, "skills": j.skills, "description": j.description, "saved": j.id in saved, "closed": j.status != "open",
-              "score": matching.score(profile.data, j, cosine.get(j.id)) if profile else None} for j in jobs]
+def optional_user(session: str | None = Cookie(None)) -> User | None:
+    try:
+        return current_user(session)
+    except HTTPException:
+        return None
+
+
+OPEN = (Job.status == "open") & (Job.deadline.is_(None) | (Job.deadline >= func.current_date()))
+
+
+def present(db, user: User | None, jobs: list[Job]):
+    """Scores, saved state and employer contacts exist only in responses to a signed-in candidate."""
+    mine = user.id if user and user.role == "candidate" else None
+    profile = db.get(Profile, mine) if mine else None
+    cosine = dict(db.execute(NEAREST, {"id": mine, "model": settings.embedding_model, "limit": 10_000}).all()) if profile else {}
+    saved = set(db.scalars(select(SavedJob.job_id).where(SavedJob.user_id == mine))) if mine else set()
+    today = date.today()
+    items = []
+    for j in jobs:
+        item = {"id": j.id, "title": j.title, "company": j.company, "location": j.location, "salary": j.salary_million_vnd,
+                "min_years": j.min_years, "skills": j.skills, "description": j.description, "deadline": j.deadline,
+                "saved": j.id in saved, "closed": j.status != "open" or bool(j.deadline and j.deadline < today),
+                "score": matching.score(profile.data, j, cosine.get(j.id)) if profile else None}
+        if mine:
+            item |= {"contact_email": j.contact_email, "contact_phone": j.contact_phone}
+        items.append(item)
     pending = any(p["status"] == "pending" for i in items if i["score"] for p in i["score"]["parts"])
-    return {"has_profile": bool(profile), "pending": pending, "jobs": items}
+    return {"role": user.role if user else None, "has_profile": bool(profile), "pending": pending, "jobs": items}
 
 
-# Candidates only ever see postings of verified employers.
+# Candidates and guests only ever see postings of verified employers.
 VERIFIED = Job.hidden.is_(False) & Job.employer_id.in_(select(User.id).where(User.employer_verified, User.locked.is_(False)))
 
 
@@ -37,27 +58,29 @@ def find(db, job_id: int, user_id: int | None = None) -> Job:
     """An open posting, or a closed one that user_id has saved."""
     job = db.scalar(select(Job).where(Job.id == job_id, VERIFIED))
     saved_by_user = user_id is not None and db.get(SavedJob, (user_id, job_id))
-    if not job or (job.status != "open" and not saved_by_user):
+    open_now = job and db.scalar(select(Job.id).where(Job.id == job_id, OPEN))
+    if not job or (not open_now and not saved_by_user):
         raise HTTPException(404, "job_not_found")
     return job
 
 
 @router.get("")
-def listing(user: User = Depends(candidate)):
+def listing(user: User | None = Depends(optional_user)):
     with Session() as db:
-        kept = select(SavedJob.job_id).where(SavedJob.user_id == user.id)
-        jobs = list(db.scalars(select(Job).where(VERIFIED, (Job.status == "open") | Job.id.in_(kept)).order_by(Job.id.desc())))
-        # Every job is returned for browsing, so every job needs its similarity.
-        return present(db, user.id, jobs, limit=10_000)
+        wanted = OPEN
+        if user and user.role == "candidate":
+            wanted = OPEN | Job.id.in_(select(SavedJob.job_id).where(SavedJob.user_id == user.id))
+        return present(db, user, list(db.scalars(select(Job).where(VERIFIED, wanted).order_by(Job.id.desc()))))
 
 
 @router.get("/{job_id}")
-def detail(job_id: int, record: bool = True, user: User = Depends(candidate)):
+def detail(job_id: int, record: bool = True, user: User | None = Depends(optional_user)):
     with Session.begin() as db:
-        job = find(db, job_id, user.id)
-        if record:  # polling for a fresh score is not a new view
-            db.add(JobView(user_id=user.id, job_id=job_id))
-        return present(db, user.id, [job], limit=10_000)
+        mine = user.id if user and user.role == "candidate" else None
+        job = find(db, job_id, mine)
+        if record and mine:  # polling for a fresh score is not a new view
+            db.add(JobView(user_id=mine, job_id=job_id))
+        return present(db, user, [job])
 
 
 class Report(BaseModel):

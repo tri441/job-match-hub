@@ -22,7 +22,7 @@ def suggest(db, job: Job) -> dict:
         if not profile.data.get("visible_to_employers"):
             continue
         data = {k: profile.data.get(k) for k in ("education", "skills", "experience", "years") if profile.data.get(k) is not None}
-        result = matching.score(data, job, cosine.get(profile.user_id), keys=PARTS)
+        result = matching.score(data, job, cosine.get(profile.user_id), keys=PARTS, blank_experience_is_zero=True)
         if not result["matched"]:
             continue
         required = {matching.canonical(s) for s in job.skills}

@@ -44,7 +44,8 @@ def skill_gap(mine_raw: list[str], required: list[str]) -> tuple[list[str], list
     return [s for s in required if canonical(s) in mine], [s for s in required if canonical(s) not in mine]
 
 
-def score(profile: dict, job, cosine: float | None, keys: tuple[str, ...] | None = None) -> dict:
+def score(profile: dict, job, cosine: float | None, keys: tuple[str, ...] | None = None,
+          blank_experience_is_zero: bool = False) -> dict:
     config = load_config()
     low, high = config["semantic_calibration"]
     mine = {canonical(s) for s in profile.get("skills", [])}
@@ -64,7 +65,8 @@ def score(profile: dict, job, cosine: float | None, keys: tuple[str, ...] | None
     if not job.min_years:
         parts["experience"] = (1, "no_requirement")
     else:
-        parts["experience"] = (None, "not_provided") if years is None else (min(1, years / job.min_years), "ok")
+        blank = (0, "missing_profile") if blank_experience_is_zero else (None, "not_provided")
+        parts["experience"] = blank if years is None else (min(1, years / job.min_years), "ok")
     if not job.location:
         parts["location"] = (1, "no_requirement")
     else:

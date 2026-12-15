@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from argon2 import PasswordHasher
 from sqlalchemy import select
 from .core import Session, settings
@@ -35,7 +35,7 @@ def seed() -> None:
         for i in range(24):
             title, skills = ROLES[i % 12].split("|")
             years = 0 if i < 12 else 3
-            db.add(Job(employer_id=users["employer"].id, title=title + (" (mới đi làm)" if i < 12 else " (có kinh nghiệm)"),
+            db.add(Job(deadline=datetime.now(timezone.utc).date() + timedelta(days=180), contact_email="tuyendung@example.com", contact_phone="0900 000 000", employer_id=users["employer"].id, title=title + (" (mới đi làm)" if i < 12 else " (có kinh nghiệm)"),
                        company=f"Công ty mẫu {i % 6 + 1}", location=["Hà Nội", "TP. Hồ Chí Minh", "Đà Nẵng", "Cần Thơ"][i % 4],
                        salary_million_vnd=10 + i % 5 + years * 4, min_years=years, skills=skills.split(","),
                        description=f"Vị trí {title.lower()}, yêu cầu {skills.replace(',', ', ')}."))

@@ -5,6 +5,7 @@ from sqlalchemy import select, text
 
 from .ai import matching
 from .ai.cv_parsing import extract_text, parse
+from .ai.ocr import OcrUnavailable
 from .core import Session, settings
 from .models import CvUpload, Job, Profile
 
@@ -14,7 +15,7 @@ def connection() -> Redis:
 
 
 def enqueue(user_id: int, path: str) -> None:
-    Queue("cv", connection=connection()).enqueue(parse_cv, user_id, path, job_timeout=120)
+    Queue("cv", connection=connection()).enqueue(parse_cv, user_id, path, job_timeout=720)
 
 
 def worker_online() -> bool:
@@ -40,6 +41,8 @@ def parse_cv(user_id: int, path: str) -> None:
             _update(user_id, path, status="failed", error="no_text")
             return
         _update(user_id, path, status="done", draft=parse(text))
+    except OcrUnavailable:
+        _update(user_id, path, status="failed", error="ocr_unavailable")
     except Exception:
         _update(user_id, path, status="failed", error="unreadable")
 

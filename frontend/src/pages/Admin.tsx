@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { api } from "../api";
+import { BackButton, toast } from "../ui";
 
 type Account = { id: number; email: string; role: string; locked: boolean; employer_verified: boolean; has_profile: boolean };
 type Report = { id: number; title: string; company: string; description: string; hidden: boolean; reason: string; detail: string; status: string };
@@ -17,11 +18,12 @@ export default function Admin() {
   const fail = useCallback((e: Error) => (e.message === "not_logged_in" ? go("/login") : setError(e.message)), [go]);
   const load = useCallback(() => api(`/admin/${tab}`).then((data) => setLoaded({ tab, data })).catch(fail), [tab, fail]);
   useEffect(() => { setError(""); load(); }, [load]);
-  const run = (path: string, body?: object, method = "PUT") => { setError(""); api(path, body, method).then(load).catch(fail); };
+  const run = (path: string, body?: object, method = "PUT") => { setError(""); api(path, body, method).then(load).then(() => toast("done")).catch((e: Error) => { toast(e.message); fail(e); }); };
   const data = loaded?.tab === tab ? loaded.data : undefined;
 
   return (
     <main className="wide">
+      <BackButton to="/" />
       <h1>{t("adminPanel")}</h1>
       <nav>{["users", "reports", "feedback", "config"].map((id) => <Link key={id} to={`#${id}`} aria-current={tab === id ? "page" : undefined}>{t(`tab_${id}`)}</Link>)}</nav>
       {error && <p className="error" role="alert">{t(error)}</p>}

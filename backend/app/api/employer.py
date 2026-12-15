@@ -1,7 +1,8 @@
+from datetime import date
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, EmailStr, Field, StringConstraints
 from sqlalchemy import select, text
 
 from .. import worker
@@ -25,6 +26,9 @@ class JobIn(BaseModel):
     min_years: int = Field(0, ge=0, le=60)
     skills: list[Text(100)] = Field(min_length=1, max_length=30)
     description: Text(5000)
+    deadline: date | None = None
+    contact_email: EmailStr | None = None
+    contact_phone: Text(20, 0) = ""
 
 
 class StatusIn(BaseModel):
@@ -95,6 +99,6 @@ def candidates(job_id: int, user: User = Depends(employer)):
             raise HTTPException(404, "job_not_found")
         if not user.employer_verified:
             raise HTTPException(403, "employer_unverified")
-        if job.status != "open" or job.hidden:
+        if job.status != "open" or job.hidden or (job.deadline and job.deadline < date.today()):
             raise HTTPException(409, "job_not_open")
         return suggest(db, job)

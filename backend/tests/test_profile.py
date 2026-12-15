@@ -27,7 +27,7 @@ def test_parser_extracts_and_redacts():
     assert "React" in parse(extract_text(SAMPLES / "cv-en.docx"))["skills"]
 
 
-@pytest.mark.parametrize("name,outcome", [("cv-vi.pdf", "done"), ("cv-scan.pdf", "failed")])
+@pytest.mark.parametrize("name,outcome", [("cv-vi.pdf", "done"), ("cv-blank.pdf", "failed")])
 def test_upload_confirm_delete(monkeypatch, tmp_path, name, outcome):
     monkeypatch.setattr(settings, "upload_dir", tmp_path)
     monkeypatch.setattr(worker, "enqueue", worker.parse_cv)

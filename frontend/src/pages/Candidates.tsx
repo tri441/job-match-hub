@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { api } from "../api";
+import { BackButton, Bar } from "../ui";
 
 type Candidate = { rank: number; total: number; parts: { key: string; status: string; points: number; max: number }[]; matched: string[]; missing: string[]; other: string[] };
 type Data = { title: string; pending: boolean; candidates: Candidate[] };
@@ -24,7 +25,7 @@ export default function Candidates() {
 
   return (
     <main className="wide">
-      <Link to="/employer">← {t("myJobs")}</Link>
+      <BackButton to="/employer" />
       <h1>{t("suggested")}{data && `: ${data.title}`}</h1>
       <p className="muted">{t("anonymousNote")}</p>
       {error && <p className="error" role="alert">{t(error)}</p>}
@@ -35,7 +36,7 @@ export default function Candidates() {
           <h2>{t("candidateNo", { n: c.rank })} · {c.total}/100</h2>
           {c.parts.map((p) => (
             <div key={p.key}>
-              <label>{t(`${p.key}Part`)}: {p.points}/{p.max}<meter min={0} max={p.max || 1} value={p.points} /></label>
+              <Bar label={t(`${p.key}Part`)} points={p.points} max={p.max} />
               {p.status !== "ok" && <p className="muted">{t(`emp_${p.status}`)}</p>}
             </div>
           ))}

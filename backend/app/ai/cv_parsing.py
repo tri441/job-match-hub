@@ -9,6 +9,8 @@ import docx
 import pdfplumber
 import yaml
 
+from .ocr import ocr_pdf
+
 HEADINGS = {
     "education": r"học vấn|trình độ học vấn|education",
     "skills": r"kỹ năng|kĩ năng|(technical )?skills",
@@ -31,6 +33,8 @@ def extract_text(path: Path) -> str:
     if path.suffix == ".pdf":
         with pdfplumber.open(path) as pdf:
             text = "\n".join(page.extract_text() or "" for page in pdf.pages[:10])
+        if len(text.strip()) < 30:  # no text layer: treat as a scan
+            text = ocr_pdf(path)
     else:
         with zipfile.ZipFile(path) as z:
             if sum(i.file_size for i in z.infolist()) > 20_000_000:
@@ -63,4 +67,6 @@ def parse(text: str) -> dict[str, list[str]]:
     body = "\n".join(found["experience"]).lower()
     skills += [name for alias, name in known.items() if re.search(rf"(?<![\w.]){re.escape(alias)}(?!\w)", body)]
     found["skills"] = list(dict.fromkeys(skills))
-    return found
+
+    from .ner import enrich  # local import: keeps cv_parsing import-light when ner/transformers aren't needed
+    return enrich(found, text)

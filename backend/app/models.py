@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from sqlalchemy import JSON, DateTime, ForeignKey, String
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -72,3 +72,6 @@ class Job(Base):
     description: Mapped[str]
     status: Mapped[str] = mapped_column(String(10), default="open")
     hidden: Mapped[bool] = mapped_column(default=False)
+    deadline: Mapped[date | None]
+    contact_email: Mapped[str | None]
+    contact_phone: Mapped[str] = mapped_column(default="")

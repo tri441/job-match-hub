@@ -6,3 +6,7 @@ node_modules/
 dist/
 .DS_Store
 uploads/
+
+# Gói 6b: NER model weights are produced locally/on Colab, never committed
+backend/models/ner/*
+!backend/models/ner/README.md

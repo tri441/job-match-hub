@@ -2,6 +2,7 @@ import { ChangeEvent, FormEvent, useCallback, useEffect, useState } from "react"
 import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { api } from "../api";
+import { BackButton, toast } from "../ui";
 
 type Lists = { education: string[]; skills: string[]; experience: string[] };
 type Data = Lists & { location: string; salary_million_vnd: number | null; years: number | null; visible_to_employers: boolean };
@@ -30,7 +31,7 @@ export default function Profile() {
 
   const run = (request: Promise<unknown>, done = "") => {
     setMessage("");
-    return request.then(load).then(() => setMessage(done)).catch(fail);
+    return request.then(load).then(() => { if (done) toast(done); }).catch((e: Error) => { toast(e.message); fail(e); });
   };
 
   function upload(e: ChangeEvent<HTMLInputElement>) {
@@ -60,7 +61,9 @@ export default function Profile() {
   const area = (k: keyof Lists) => <label>{t(k)}<textarea name={k} rows={5} defaultValue={value[k]?.join("\n")} /></label>;
 
   return (
-    <main>
+    <main className="wide split">
+      <aside>
+      <BackButton to="/" />
       <h1>{t("profile")}</h1>
       <label>{t("upload")}<input type="file" accept=".pdf,.docx" onChange={upload} disabled={waiting} /></label>
       <div aria-live="polite">
@@ -68,6 +71,8 @@ export default function Profile() {
         {cv?.status === "failed" && <p className="error">{t(cv.error!)}</p>}
         {draft && <p className="draft">{t("draft")}</p>}
       </div>
+      </aside>
+      <div>
       {/* key remounts the form when a new draft arrives, but not on every poll */}
       <form key={JSON.stringify(draft) + version} onSubmit={save}>
         {area("education")}{area("skills")}{area("experience")}
@@ -80,8 +85,9 @@ export default function Profile() {
       </form>
       {message && <p role="status">{t(message)}</p>}
       {(asking
-        ? <p>{t("confirmRemove")} <button onClick={() => run(api("/profile", undefined, "DELETE")).then(() => { setAsking(false); setVersion(version + 1); })}>{t("yes")}</button> <button onClick={() => setAsking(false)}>{t("no")}</button></p>
-        : <p><button onClick={() => setAsking(true)}>{t("remove")}</button></p>)}
+        ? <p>{t("confirmRemove")} <button onClick={() => run(api("/profile", undefined, "DELETE"), "removed").then(() => { setAsking(false); setVersion(version + 1); })}>{t("yes")}</button> <button className="ghost" onClick={() => setAsking(false)}>{t("no")}</button></p>
+        : <p><button className="ghost" onClick={() => setAsking(true)}>{t("remove")}</button></p>)}
+      </div>
     </main>
   );
 }

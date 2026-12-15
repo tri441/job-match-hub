@@ -36,14 +36,13 @@ The tests change data, so use a separate database:
 
 ## Sample CVs (fake data, `backend/samples/`)
 
-`cv-vi.pdf`, `cv-en.docx`, `cv-scan.pdf` (no text), `not-a-pdf.pdf`. Oversize file: `head -c 6000000 /dev/zero > big.pdf`.
+`cv-vi.pdf`, `cv-en.docx`, `cv-scan-vi.pdf`, `cv-scan-en.pdf` (image only, read by OCR), `cv-blank.pdf` (no text), `not-a-pdf.pdf`. Oversize file: `head -c 6000000 /dev/zero > big.pdf`.
 They only show that the flow works; do not report F1 from them.
 
 ## Outstanding, required before the system accepts any real CV
 
 | Item | Planned phase |
 |---|---|
-| OCR for scanned CVs (Tesseract) | Phase 7, before NER evaluation |
 
 Also required: ethics clearance. NER training and evaluation are phase 7.
 
@@ -107,3 +106,22 @@ consenting candidates matching at least one skill, scored on skills, similarity 
 
 **Known limitation:** anonymity is not guaranteed. With few candidates, the skill set and score can point to a
 person, and an employer can vary a posting's skills to learn more about one anonymous candidate. Views are not logged.
+
+## UI update
+
+Run `npm install` in `frontend/` (new dependency: lenis), then `npm run dev`. No backend or database changes.
+Smooth scrolling and animations are off when the system asks for reduced motion.
+
+## Portal layout and public browsing
+
+Run `alembic upgrade head` (adds deadline and contact fields). Guests can read `GET /jobs` and `GET /jobs/{id}` for
+open, unexpired postings of verified employers; scores and employer contacts are only sent to signed-in job seekers.
+"How to apply" shows the employer's contact details; the system collects no applications (proposal 2.1).
+Public browsing is a UX improvement over the UC7/UC14 actor model; record it in the design chapter.
+
+## Phase 6a: OCR for scanned CVs
+
+macOS: `brew install tesseract tesseract-lang`, then `pip install -r requirements.txt` and restart the worker.
+PDFs without a text layer are rendered with pypdfium2 and read by Tesseract (`vie+eng`, first 10 pages).
+Image files (JPG/PNG) and images inside DOCX are not supported. OCR output can contain errors, so the
+confirmation screen matters. In AI 6 a blank "years of experience" scores 0 when the posting requires experience.

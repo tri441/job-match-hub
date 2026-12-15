@@ -55,4 +55,4 @@ def test_api_save_and_erase(monkeypatch):
             for table in ("saved_jobs", "job_views", "profile_embeddings"):
                 assert db.scalar(text(f"SELECT count(*) FROM {table}")) == 0
     with login("employer") as client:
-        assert client.get("/jobs").status_code == 403
+        assert client.get("/jobs").json()["jobs"][0]["score"] is None

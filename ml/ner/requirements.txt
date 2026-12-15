@@ -1,0 +1,8 @@
+# Training (ml/ner/train_ner.ipynb, on Colab) and evaluation (ml/ner/evaluate_ner.py).
+# Not required for the backend app itself — ner.py's rule-based fallback has no
+# extra dependency and transformers is only imported lazily if model weights exist.
+transformers>=4.44
+datasets>=2.20
+accelerate>=0.33
+seqeval>=1.2.2
+torch>=2.3
