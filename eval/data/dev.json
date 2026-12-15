@@ -1,0 +1,951 @@
+{
+  "profiles": [
+    {
+      "id": "dev-q00",
+      "language": "vi",
+      "education": [
+        "Cử nhân công nghệ thông tin"
+      ],
+      "skills": [
+        "Python",
+        "FastAPI",
+        "PostgreSQL"
+      ],
+      "experience": [
+        "Backend Python: Kỹ sư backend Python xây dựng REST API và cơ sở dữ liệu"
+      ],
+      "years": 2,
+      "location": "Hồ Chí Minh",
+      "salary_million_vnd": 25
+    },
+    {
+      "id": "dev-q01",
+      "language": "en",
+      "education": [
+        "Bachelor of Information Technology"
+      ],
+      "skills": [
+        "React",
+        "TypeScript",
+        "CSS"
+      ],
+      "experience": [
+        "Frontend React: Frontend developer building accessible React web interfaces"
+      ],
+      "years": 2,
+      "location": "Hà Nội",
+      "salary_million_vnd": 24
+    },
+    {
+      "id": "dev-q02",
+      "language": "vi",
+      "education": [
+        "Cử nhân công nghệ thông tin"
+      ],
+      "skills": [
+        "SQL",
+        "Power BI",
+        "Excel"
+      ],
+      "experience": [
+        "Data Analyst: Chuyên viên phân tích dữ liệu, báo cáo dashboard kinh doanh"
+      ],
+      "years": 1,
+      "location": "Hồ Chí Minh",
+      "salary_million_vnd": 22
+    },
+    {
+      "id": "dev-q03",
+      "language": "en",
+      "education": [
+        "Bachelor of Information Technology"
+      ],
+      "skills": [
+        "Docker",
+        "Linux",
+        "CI/CD"
+      ],
+      "experience": [
+        "DevOps Engineer: Cloud infrastructure, deployment automation and Linux operations"
+      ],
+      "years": 3,
+      "location": "Đà Nẵng",
+      "salary_million_vnd": 32
+    },
+    {
+      "id": "dev-q04",
+      "language": "vi",
+      "education": [
+        "Cử nhân công nghệ thông tin"
+      ],
+      "skills": [
+        "Selenium",
+        "Python",
+        "Git"
+      ],
+      "experience": [
+        "QA Automation: Kiểm thử tự động và đảm bảo chất lượng phần mềm"
+      ],
+      "years": 1,
+      "location": "Hà Nội",
+      "salary_million_vnd": 20
+    },
+    {
+      "id": "dev-q05",
+      "language": "en",
+      "education": [
+        "Bachelor of Information Technology"
+      ],
+      "skills": [
+        "Flutter",
+        "Dart",
+        "REST API"
+      ],
+      "experience": [
+        "Mobile Flutter: Build cross-platform mobile applications for customers"
+      ],
+      "years": 2,
+      "location": "Hồ Chí Minh",
+      "salary_million_vnd": 25
+    },
+    {
+      "id": "dev-q06",
+      "language": "vi",
+      "education": [
+        "Cử nhân công nghệ thông tin"
+      ],
+      "skills": [
+        "Java",
+        "Spring Boot",
+        "SQL"
+      ],
+      "experience": [
+        "Java Backend: Lập trình viên Java phát triển dịch vụ Spring Boot"
+      ],
+      "years": 2,
+      "location": "Hà Nội",
+      "salary_million_vnd": 27
+    },
+    {
+      "id": "dev-q07",
+      "language": "en",
+      "education": [
+        "Bachelor of Information Technology"
+      ],
+      "skills": [
+        "Python",
+        "PyTorch",
+        "NLP"
+      ],
+      "experience": [
+        "ML NLP Engineer: Machine learning engineer for Vietnamese language processing"
+      ],
+      "years": 3,
+      "location": "Hồ Chí Minh",
+      "salary_million_vnd": 35
+    },
+    {
+      "id": "dev-q08",
+      "language": "vi",
+      "education": [
+        "Cử nhân công nghệ thông tin"
+      ],
+      "skills": [
+        "Figma",
+        "UML"
+      ],
+      "experience": [
+        "Product Designer: Thiết kế trải nghiệm người dùng và prototype sản phẩm"
+      ],
+      "years": 2,
+      "location": "Đà Nẵng",
+      "salary_million_vnd": 22
+    },
+    {
+      "id": "dev-q09",
+      "language": "en",
+      "education": [
+        "Bachelor of Information Technology"
+      ],
+      "skills": [
+        "Excel",
+        "SQL"
+      ],
+      "experience": [
+        "Junior Analyst: Entry level data reporting and spreadsheet analysis"
+      ],
+      "years": 0,
+      "location": "Hồ Chí Minh",
+      "salary_million_vnd": 15
+    }
+  ],
+  "jobs": [
+    {
+      "id": "dev-j00",
+      "title": "Backend Python",
+      "description": "Kỹ sư backend Python xây dựng REST API và cơ sở dữ liệu",
+      "skills": [
+        "Python",
+        "FastAPI",
+        "PostgreSQL"
+      ],
+      "location": "Hồ Chí Minh",
+      "min_years": 2,
+      "salary_million_vnd": 25,
+      "language": "vi"
+    },
+    {
+      "id": "dev-j01",
+      "title": "Frontend React",
+      "description": "Frontend developer building accessible React web interfaces",
+      "skills": [
+        "React",
+        "TypeScript",
+        "CSS"
+      ],
+      "location": "Hà Nội",
+      "min_years": 2,
+      "salary_million_vnd": 24,
+      "language": "en"
+    },
+    {
+      "id": "dev-j02",
+      "title": "Data Analyst",
+      "description": "Chuyên viên phân tích dữ liệu, báo cáo dashboard kinh doanh",
+      "skills": [
+        "SQL",
+        "Power BI",
+        "Excel"
+      ],
+      "location": "Hồ Chí Minh",
+      "min_years": 1,
+      "salary_million_vnd": 22,
+      "language": "vi"
+    },
+    {
+      "id": "dev-j03",
+      "title": "DevOps Engineer",
+      "description": "Cloud infrastructure, deployment automation and Linux operations",
+      "skills": [
+        "Docker",
+        "Linux",
+        "CI/CD"
+      ],
+      "location": "Đà Nẵng",
+      "min_years": 3,
+      "salary_million_vnd": 32,
+      "language": "en"
+    },
+    {
+      "id": "dev-j04",
+      "title": "QA Automation",
+      "description": "Kiểm thử tự động và đảm bảo chất lượng phần mềm",
+      "skills": [
+        "Selenium",
+        "Python",
+        "Git"
+      ],
+      "location": "Hà Nội",
+      "min_years": 1,
+      "salary_million_vnd": 20,
+      "language": "vi"
+    },
+    {
+      "id": "dev-j05",
+      "title": "Mobile Flutter",
+      "description": "Build cross-platform mobile applications for customers",
+      "skills": [
+        "Flutter",
+        "Dart",
+        "REST API"
+      ],
+      "location": "Hồ Chí Minh",
+      "min_years": 2,
+      "salary_million_vnd": 25,
+      "language": "en"
+    },
+    {
+      "id": "dev-j06",
+      "title": "Java Backend",
+      "description": "Lập trình viên Java phát triển dịch vụ Spring Boot",
+      "skills": [
+        "Java",
+        "Spring Boot",
+        "SQL"
+      ],
+      "location": "Hà Nội",
+      "min_years": 2,
+      "salary_million_vnd": 27,
+      "language": "vi"
+    },
+    {
+      "id": "dev-j07",
+      "title": "ML NLP Engineer",
+      "description": "Machine learning engineer for Vietnamese language processing",
+      "skills": [
+        "Python",
+        "PyTorch",
+        "NLP"
+      ],
+      "location": "Hồ Chí Minh",
+      "min_years": 3,
+      "salary_million_vnd": 35,
+      "language": "en"
+    },
+    {
+      "id": "dev-j08",
+      "title": "Product Designer",
+      "description": "Thiết kế trải nghiệm người dùng và prototype sản phẩm",
+      "skills": [
+        "Figma",
+        "UML"
+      ],
+      "location": "Đà Nẵng",
+      "min_years": 2,
+      "salary_million_vnd": 22,
+      "language": "vi"
+    },
+    {
+      "id": "dev-j09",
+      "title": "Junior Analyst",
+      "description": "Entry level data reporting and spreadsheet analysis",
+      "skills": [
+        "Excel",
+        "SQL"
+      ],
+      "location": "Hồ Chí Minh",
+      "min_years": 0,
+      "salary_million_vnd": 15,
+      "language": "en"
+    },
+    {
+      "id": "dev-j10",
+      "title": "Python Intern",
+      "description": "Thực tập Python hỗ trợ phát triển ứng dụng",
+      "skills": [
+        "Python",
+        "Git"
+      ],
+      "location": "Hà Nội",
+      "min_years": 0,
+      "salary_million_vnd": 12,
+      "language": "vi"
+    },
+    {
+      "id": "dev-j11",
+      "title": "Web Developer",
+      "description": "Full stack web apps and API integration",
+      "skills": [
+        "JavaScript",
+        "React",
+        "REST API"
+      ],
+      "location": "Hồ Chí Minh",
+      "min_years": 1,
+      "salary_million_vnd": 22,
+      "language": "en"
+    }
+  ],
+  "labels": [
+    {
+      "query_id": "dev-q00",
+      "job_id": "dev-j00",
+      "grade": 3
+    },
+    {
+      "query_id": "dev-q00",
+      "job_id": "dev-j01",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q00",
+      "job_id": "dev-j02",
+      "grade": 1
+    },
+    {
+      "query_id": "dev-q00",
+      "job_id": "dev-j03",
+      "grade": 1
+    },
+    {
+      "query_id": "dev-q00",
+      "job_id": "dev-j04",
+      "grade": 1
+    },
+    {
+      "query_id": "dev-q00",
+      "job_id": "dev-j05",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q00",
+      "job_id": "dev-j06",
+      "grade": 2
+    },
+    {
+      "query_id": "dev-q00",
+      "job_id": "dev-j07",
+      "grade": 1
+    },
+    {
+      "query_id": "dev-q00",
+      "job_id": "dev-j08",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q00",
+      "job_id": "dev-j09",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q00",
+      "job_id": "dev-j10",
+      "grade": 2
+    },
+    {
+      "query_id": "dev-q00",
+      "job_id": "dev-j11",
+      "grade": 1
+    },
+    {
+      "query_id": "dev-q01",
+      "job_id": "dev-j00",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q01",
+      "job_id": "dev-j01",
+      "grade": 3
+    },
+    {
+      "query_id": "dev-q01",
+      "job_id": "dev-j02",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q01",
+      "job_id": "dev-j03",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q01",
+      "job_id": "dev-j04",
+      "grade": 1
+    },
+    {
+      "query_id": "dev-q01",
+      "job_id": "dev-j05",
+      "grade": 1
+    },
+    {
+      "query_id": "dev-q01",
+      "job_id": "dev-j06",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q01",
+      "job_id": "dev-j07",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q01",
+      "job_id": "dev-j08",
+      "grade": 2
+    },
+    {
+      "query_id": "dev-q01",
+      "job_id": "dev-j09",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q01",
+      "job_id": "dev-j10",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q01",
+      "job_id": "dev-j11",
+      "grade": 3
+    },
+    {
+      "query_id": "dev-q02",
+      "job_id": "dev-j00",
+      "grade": 1
+    },
+    {
+      "query_id": "dev-q02",
+      "job_id": "dev-j01",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q02",
+      "job_id": "dev-j02",
+      "grade": 3
+    },
+    {
+      "query_id": "dev-q02",
+      "job_id": "dev-j03",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q02",
+      "job_id": "dev-j04",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q02",
+      "job_id": "dev-j05",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q02",
+      "job_id": "dev-j06",
+      "grade": 1
+    },
+    {
+      "query_id": "dev-q02",
+      "job_id": "dev-j07",
+      "grade": 1
+    },
+    {
+      "query_id": "dev-q02",
+      "job_id": "dev-j08",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q02",
+      "job_id": "dev-j09",
+      "grade": 3
+    },
+    {
+      "query_id": "dev-q02",
+      "job_id": "dev-j10",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q02",
+      "job_id": "dev-j11",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q03",
+      "job_id": "dev-j00",
+      "grade": 1
+    },
+    {
+      "query_id": "dev-q03",
+      "job_id": "dev-j01",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q03",
+      "job_id": "dev-j02",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q03",
+      "job_id": "dev-j03",
+      "grade": 3
+    },
+    {
+      "query_id": "dev-q03",
+      "job_id": "dev-j04",
+      "grade": 1
+    },
+    {
+      "query_id": "dev-q03",
+      "job_id": "dev-j05",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q03",
+      "job_id": "dev-j06",
+      "grade": 1
+    },
+    {
+      "query_id": "dev-q03",
+      "job_id": "dev-j07",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q03",
+      "job_id": "dev-j08",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q03",
+      "job_id": "dev-j09",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q03",
+      "job_id": "dev-j10",
+      "grade": 1
+    },
+    {
+      "query_id": "dev-q03",
+      "job_id": "dev-j11",
+      "grade": 1
+    },
+    {
+      "query_id": "dev-q04",
+      "job_id": "dev-j00",
+      "grade": 1
+    },
+    {
+      "query_id": "dev-q04",
+      "job_id": "dev-j01",
+      "grade": 1
+    },
+    {
+      "query_id": "dev-q04",
+      "job_id": "dev-j02",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q04",
+      "job_id": "dev-j03",
+      "grade": 1
+    },
+    {
+      "query_id": "dev-q04",
+      "job_id": "dev-j04",
+      "grade": 3
+    },
+    {
+      "query_id": "dev-q04",
+      "job_id": "dev-j05",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q04",
+      "job_id": "dev-j06",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q04",
+      "job_id": "dev-j07",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q04",
+      "job_id": "dev-j08",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q04",
+      "job_id": "dev-j09",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q04",
+      "job_id": "dev-j10",
+      "grade": 2
+    },
+    {
+      "query_id": "dev-q04",
+      "job_id": "dev-j11",
+      "grade": 1
+    },
+    {
+      "query_id": "dev-q05",
+      "job_id": "dev-j00",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q05",
+      "job_id": "dev-j01",
+      "grade": 1
+    },
+    {
+      "query_id": "dev-q05",
+      "job_id": "dev-j02",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q05",
+      "job_id": "dev-j03",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q05",
+      "job_id": "dev-j04",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q05",
+      "job_id": "dev-j05",
+      "grade": 3
+    },
+    {
+      "query_id": "dev-q05",
+      "job_id": "dev-j06",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q05",
+      "job_id": "dev-j07",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q05",
+      "job_id": "dev-j08",
+      "grade": 1
+    },
+    {
+      "query_id": "dev-q05",
+      "job_id": "dev-j09",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q05",
+      "job_id": "dev-j10",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q05",
+      "job_id": "dev-j11",
+      "grade": 1
+    },
+    {
+      "query_id": "dev-q06",
+      "job_id": "dev-j00",
+      "grade": 2
+    },
+    {
+      "query_id": "dev-q06",
+      "job_id": "dev-j01",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q06",
+      "job_id": "dev-j02",
+      "grade": 1
+    },
+    {
+      "query_id": "dev-q06",
+      "job_id": "dev-j03",
+      "grade": 1
+    },
+    {
+      "query_id": "dev-q06",
+      "job_id": "dev-j04",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q06",
+      "job_id": "dev-j05",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q06",
+      "job_id": "dev-j06",
+      "grade": 3
+    },
+    {
+      "query_id": "dev-q06",
+      "job_id": "dev-j07",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q06",
+      "job_id": "dev-j08",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q06",
+      "job_id": "dev-j09",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q06",
+      "job_id": "dev-j10",
+      "grade": 1
+    },
+    {
+      "query_id": "dev-q06",
+      "job_id": "dev-j11",
+      "grade": 1
+    },
+    {
+      "query_id": "dev-q07",
+      "job_id": "dev-j00",
+      "grade": 1
+    },
+    {
+      "query_id": "dev-q07",
+      "job_id": "dev-j01",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q07",
+      "job_id": "dev-j02",
+      "grade": 1
+    },
+    {
+      "query_id": "dev-q07",
+      "job_id": "dev-j03",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q07",
+      "job_id": "dev-j04",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q07",
+      "job_id": "dev-j05",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q07",
+      "job_id": "dev-j06",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q07",
+      "job_id": "dev-j07",
+      "grade": 3
+    },
+    {
+      "query_id": "dev-q07",
+      "job_id": "dev-j08",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q07",
+      "job_id": "dev-j09",
+      "grade": 1
+    },
+    {
+      "query_id": "dev-q07",
+      "job_id": "dev-j10",
+      "grade": 1
+    },
+    {
+      "query_id": "dev-q07",
+      "job_id": "dev-j11",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q08",
+      "job_id": "dev-j00",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q08",
+      "job_id": "dev-j01",
+      "grade": 2
+    },
+    {
+      "query_id": "dev-q08",
+      "job_id": "dev-j02",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q08",
+      "job_id": "dev-j03",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q08",
+      "job_id": "dev-j04",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q08",
+      "job_id": "dev-j05",
+      "grade": 1
+    },
+    {
+      "query_id": "dev-q08",
+      "job_id": "dev-j06",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q08",
+      "job_id": "dev-j07",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q08",
+      "job_id": "dev-j08",
+      "grade": 3
+    },
+    {
+      "query_id": "dev-q08",
+      "job_id": "dev-j09",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q08",
+      "job_id": "dev-j10",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q08",
+      "job_id": "dev-j11",
+      "grade": 1
+    },
+    {
+      "query_id": "dev-q09",
+      "job_id": "dev-j00",
+      "grade": 1
+    },
+    {
+      "query_id": "dev-q09",
+      "job_id": "dev-j01",
+      "grade": 1
+    },
+    {
+      "query_id": "dev-q09",
+      "job_id": "dev-j02",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q09",
+      "job_id": "dev-j03",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q09",
+      "job_id": "dev-j04",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q09",
+      "job_id": "dev-j05",
+      "grade": 1
+    },
+    {
+      "query_id": "dev-q09",
+      "job_id": "dev-j06",
+      "grade": 1
+    },
+    {
+      "query_id": "dev-q09",
+      "job_id": "dev-j07",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q09",
+      "job_id": "dev-j08",
+      "grade": 1
+    },
+    {
+      "query_id": "dev-q09",
+      "job_id": "dev-j09",
+      "grade": 0
+    },
+    {
+      "query_id": "dev-q09",
+      "job_id": "dev-j10",
+      "grade": 1
+    },
+    {
+      "query_id": "dev-q09",
+      "job_id": "dev-j11",
+      "grade": 3
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+| query | identical_ranking | top10_overlap | ndcg_difference |
+| --- | --- | --- | --- |
+| dev-q00 | True | 1.000000 | 0.000000 |
+| dev-q01 | False | 1.000000 | 0.001665 |
+| dev-q02 | True | 1.000000 | 0.000000 |
+| dev-q03 | False | 1.000000 | -0.001286 |
+| dev-q04 | False | 1.000000 | -0.006561 |
+| dev-q05 | True | 1.000000 | 0.000000 |
+| dev-q06 | False | 1.000000 | 0.000000 |
+| dev-q07 | False | 1.000000 | 0.002556 |
+| dev-q08 | True | 1.000000 | 0.000000 |
+| dev-q09 | False | 0.900000 | 0.000000 |

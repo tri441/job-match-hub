@@ -1,0 +1,14 @@
+{
+  "split": "dev",
+  "weights": {
+    "skills": 35,
+    "semantic": 25,
+    "experience": 25,
+    "location": 5,
+    "salary": 10
+  },
+  "dev_ndcg_at_10": 0.8948420675577659,
+  "accent_mode": "preserve",
+  "embedding_mode": "multilingual-e5-base (local weights)",
+  "method": "one-pass ordered 5-point coordinate transfers"
+}

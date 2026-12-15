@@ -1,0 +1,21 @@
+{
+  "split": "dev",
+  "queries": 10,
+  "jobs": 12,
+  "k": 10,
+  "threshold": 2,
+  "accent_mode": "preserve",
+  "embedding_mode": "multilingual-e5-base (local weights)",
+  "backend": "/Users/macbookpro/Projects/job-match-hub/backend",
+  "weights": {
+    "skills": 35,
+    "semantic": 25,
+    "experience": 25,
+    "location": 5,
+    "salary": 10
+  },
+  "warning": "Synthetic demonstration; labels not independently adjudicated. Not a confirmatory evaluation. Test unlock is procedural, not security.",
+  "cold_start": "All queries rerun without optional preferences or interaction history.",
+  "fairness": "Synthetic metadata and text proxy cues; photos not processed. Not a comprehensive bias audit.",
+  "stats": "Two-sided paired tests; unadjusted exploratory p-values; paired bootstrap 10000 resamples seed 1682"
+}

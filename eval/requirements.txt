@@ -1,0 +1,7 @@
+numpy>=1.24,<3
+scipy>=1.10,<2
+scikit-learn>=1.3,<2
+rank-bm25>=0.2.2,<1
+PyYAML>=6,<7
+pytest>=8,<10
+# Optional, for locally cached E5 weights: sentence-transformers>=3,<6

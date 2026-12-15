@@ -1,0 +1,11 @@
+query,identical_ranking,top10_overlap,ndcg_difference
+dev-q00,True,1.0,0.0
+dev-q01,True,1.0,0.0
+dev-q02,True,1.0,0.0
+dev-q03,True,1.0,0.0
+dev-q04,True,1.0,0.0
+dev-q05,True,1.0,0.0
+dev-q06,True,1.0,0.0
+dev-q07,True,1.0,0.0
+dev-q08,True,1.0,0.0
+dev-q09,True,1.0,0.0
