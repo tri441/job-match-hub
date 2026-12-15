@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import { api } from "../api";
 import { BackButton, Bar, toast } from "../ui";
 import { CATEGORIES, inCategory } from "../categories";
+import Pagination from "../components/Pagination";
+import LocationIllustration from "../components/LocationIllustration";
 
 type Part = { key: string; status: string; points: number; max: number };
 type Score = { total: number; parts: Part[]; matched: string[]; missing: string[] };
@@ -28,6 +30,7 @@ function useJobs(path: string) {
     if (!data?.role) return login();
     api(`/jobs/${job.id}/save`, undefined, job.saved ? "DELETE" : "PUT").then(() => {
       setData((d) => d && { ...d, jobs: d.jobs.map((j) => (j.id === job.id ? { ...j, saved: !j.saved } : j)) });
+      window.dispatchEvent(new Event("saved-jobs-changed"));
       toast(job.saved ? "jobUnsaved" : "jobSaved");
     }).catch((e: Error) => toast(e.message));
   };
@@ -83,6 +86,7 @@ export function JobList() {
   const get = (k: string) => params.get(k) ?? "";
   const set = (changes: Record<string, string>) => {
     const next = new URLSearchParams(params);
+    if (!("page" in changes)) next.delete("page");
     Object.entries(changes).forEach(([k, v]) => (v ? next.set(k, v) : next.delete(k)));
     setParams(next, { replace: true });
   };
@@ -104,6 +108,11 @@ export function JobList() {
   const cities = [...new Set(jobs.map((j) => j.location).filter(Boolean))].sort();
   const skills = [...new Set(jobs.flatMap((j) => j.skills))].sort();
   const category = CATEGORIES.find((c) => c.id === get("cat"));
+  const pageSize = category ? 10 : 8;
+  const totalPages = Math.max(1, Math.ceil(shown.length / pageSize));
+  const requestedPage = Number.parseInt(get("page"), 10) || 1;
+  const page = Math.max(1, Math.min(totalPages, requestedPage));
+  const visibleJobs = shown.slice((page - 1) * pageSize, page * pageSize);
 
   function nearMe() {
     const choose = () => { toast("chooseCity"); document.getElementById("city")?.focus(); };
@@ -150,8 +159,10 @@ export function JobList() {
       {data?.pending && <p className="draft">{t("analysing")}</p>}
       {error && <p className="error" role="alert">{t(error)}</p>}
       {data && shown.length === 0 && <p>{t("noResults")}</p>}
-      {shown.map((job) => (
-        <article key={job.id}>
+      {get("city") && <LocationIllustration key={get("city")} city={get("city")} />}
+      <div className="paginated-jobs" key={params.toString()}>
+      {visibleJobs.map((job, index) => (
+        <article key={job.id} style={{ animationDelay: `${index * 35}ms` }}>
           {job.score && <Ring value={job.score.total} />}
           <div>
             <h2><Link to={`/jobs/${job.id}`}>{job.title}</Link></h2>
@@ -161,6 +172,8 @@ export function JobList() {
           {(candidate || !data?.role) && <Heart job={job} toggle={toggle} />}
         </article>
       ))}
+      </div>
+      <Pagination page={page} pages={totalPages} onChange={(number) => set({ page: String(number) })} />
     </main>
   );
 }

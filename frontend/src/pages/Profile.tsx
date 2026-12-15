@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { api } from "../api";
 import { BackButton, toast } from "../ui";
+import CvProcessingIllustration from "../components/CvProcessingIllustration";
 
 type Lists = { education: string[]; skills: string[]; experience: string[] };
 type Data = Lists & { location: string; salary_million_vnd: number | null; years: number | null; visible_to_employers: boolean };
@@ -67,7 +68,12 @@ export default function Profile() {
       <h1>{t("profile")}</h1>
       <label>{t("upload")}<input type="file" accept=".pdf,.docx" onChange={upload} disabled={waiting} /></label>
       <div aria-live="polite">
-        {waiting && <p>{t(cv!.worker_online ? cv!.status : "offline")}</p>}
+        {waiting && (
+          <div>
+            <CvProcessingIllustration />
+            <p>{t(cv!.worker_online ? cv!.status : "offline")}</p>
+          </div>
+        )}
         {cv?.status === "failed" && <p className="error">{t(cv.error!)}</p>}
         {draft && <p className="draft">{t("draft")}</p>}
       </div>

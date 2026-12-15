@@ -3,6 +3,11 @@ import { initReactI18next } from "react-i18next";
 
 // key: [Vietnamese, English]
 const text: Record<string, [string, string]> = {
+  pagination: ["Phân trang", "Pagination"],
+  previousPage: ["Trang trước", "Previous page"],
+  nextPage: ["Trang sau", "Next page"],
+  pageNumber: ["Trang {{number}}", "Page {{number}}"],
+  locationJourney: ["Đang tìm việc tại {{city}}", "Finding jobs in {{city}}"],
   register: ["Tạo tài khoản", "Create account"], login: ["Đăng nhập", "Log in"], logout: ["Đăng xuất", "Log out"],
   forgot: ["Quên mật khẩu", "Forgot password"], reset: ["Đặt mật khẩu mới", "Set a new password"],
   verify: ["Xác minh email", "Verify email"], email: ["Email", "Email"],

@@ -5,6 +5,7 @@ import Lenis from "lenis";
 import "lenis/dist/lenis.css";
 import { api } from "./api";
 import { Toaster } from "./ui";
+import SavedJobsDock from "./components/SavedJobsDock";
 import { AuthPage, Mode } from "./pages/AuthPage";
 import { CATEGORIES } from "./categories";
 import Profile from "./pages/Profile";
@@ -91,6 +92,7 @@ function Shell() {
         <Route path="/employer/jobs/:id/candidates" element={<Candidates />} />
         {(["register", "login", "forgot", "reset", "verify"] as Mode[]).map((m) => <Route key={m} path={`/${m}`} element={<AuthPage key={m} mode={m} />} />)}
       </Routes>
+      <SavedJobsDock role={user?.role ?? null} />
       <Toaster />
     </>
   );

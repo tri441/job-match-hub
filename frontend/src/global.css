@@ -136,3 +136,168 @@ button.heart:hover, article button.heart:hover { background: var(--surface); }
 .description { white-space: pre-line; }
 dialog { border: 1px solid var(--line-strong); border-radius: 14px; background: var(--surface); color: var(--ink); max-width: min(26rem, 90vw); padding: 1.75rem; }
 dialog::backdrop { background: rgb(29 35 32 / .55); }
+
+/* In-scope enhancements: saved jobs, pagination and processing status. */
+.saved-dock {
+  position: fixed;
+  right: 1rem;
+  bottom: 1.5rem;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  width: 3.2rem;
+  height: 3.2rem;
+  border: 1px solid var(--emerald);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--emerald);
+  box-shadow: 0 4px 16px rgb(22 61 57 / 15%);
+}
+
+.saved-dock svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+
+.saved-dock-count {
+  position: absolute;
+  top: -.25rem;
+  right: -.25rem;
+  min-width: 1.3rem;
+  padding: .1rem .25rem;
+  border-radius: 999px;
+  background: var(--gold);
+  color: var(--ink);
+  font-size: .7rem;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: .6rem;
+  margin: 2rem 0;
+}
+
+.pagination .pagination-arrow {
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border-color: var(--emerald);
+  background: transparent;
+  color: var(--emerald);
+  font-size: 1.5rem;
+}
+
+.pagination .pagination-arrow:disabled {
+  opacity: .35;
+  cursor: not-allowed;
+}
+
+.pagination .pagination-dot {
+  width: .7rem;
+  height: .7rem;
+  min-width: .7rem;
+  padding: 0;
+  border: 1px solid var(--emerald);
+  background: transparent;
+}
+
+.pagination .pagination-dot.current {
+  background: var(--emerald);
+}
+
+.paginated-jobs article {
+  animation: job-appear .45s cubic-bezier(.55, 0, .22, 1) both;
+}
+
+@keyframes job-appear {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.cv-processing {
+  display: block;
+  width: min(170px, 100%);
+  color: var(--emerald);
+}
+
+.cv-processing-arm {
+  transform-origin: 57px 39px;
+  animation: cv-writing .8s ease-in-out infinite alternate;
+}
+
+.cv-processing-lines {
+  animation: cv-ink 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes cv-writing {
+  to { transform: rotate(8deg); }
+}
+
+@keyframes cv-ink {
+  from { opacity: .35; }
+  to { opacity: 1; }
+}
+
+.location-illustration {
+  margin: 1rem 0;
+  padding: .3rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--emerald);
+}
+
+.location-illustration svg {
+  display: block;
+  width: 100%;
+  height: 70px;
+  overflow: visible;
+}
+
+.location-illustration span {
+  display: block;
+  font-size: .8rem;
+}
+
+.location-runner {
+  offset-path: path("M40 53 Q300 -20 650 40");
+  offset-rotate: 0deg;
+  animation: location-travel 650ms cubic-bezier(.55, 0, .22, 1) both;
+}
+
+.location-radar {
+  transform-origin: 650px 40px;
+  animation: location-radar 800ms 650ms ease-out infinite;
+}
+
+@keyframes location-travel {
+  from { offset-distance: 0%; }
+  to { offset-distance: 100%; }
+}
+
+@keyframes location-radar {
+  from { transform: scale(.4); opacity: .9; }
+  to { transform: scale(2.2); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .paginated-jobs article,
+  .cv-processing-arm,
+  .cv-processing-lines,
+  .location-runner,
+  .location-radar {
+    animation: none;
+  }
+
+  .location-runner {
+    offset-distance: 100%;
+  }
+}
