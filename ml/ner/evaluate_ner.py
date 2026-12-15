@@ -1,3 +1,34 @@
+from __future__ import annotations
+
+def _wrap_slow_tok(tok):
+    if getattr(tok, "is_fast", False):
+        return tok
+    import torch
+    from transformers.tokenization_utils_base import BatchEncoding
+    class _SlowWrap:
+        def __call__(self, tokens, **kw):
+            max_len = min(getattr(tok, "model_max_length", 256), 256)
+            cls_id = tok.cls_token_id if tok.cls_token_id is not None else 0
+            sep_id = tok.sep_token_id if tok.sep_token_id is not None else 2
+            unk_id = tok.unk_token_id if tok.unk_token_id is not None else 3
+            ids, wids = [cls_id], [None]
+            for wi, w in enumerate(tokens):
+                sub = tok.encode(w, add_special_tokens=False) or [unk_id]
+                if len(ids) + len(sub) >= max_len:
+                    sub = sub[: max(0, max_len - 1 - len(ids))]
+                    if not sub:
+                        break
+                ids.extend(sub)
+                wids.extend([wi] * len(sub))
+                if len(ids) >= max_len - 1:
+                    break
+            ids.append(sep_id)
+            wids.append(None)
+            enc = BatchEncoding({"input_ids": torch.tensor([ids]), "attention_mask": torch.tensor([[1] * len(ids)])})
+            enc.word_ids = lambda batch_index=0: wids
+            return enc
+    return _SlowWrap()
+
 """Compare Rule-based, PhoBERT and XLM-R on the synthetic NER test split.
 
 Usage (after `python generate_synthetic.py` and, optionally, after training in
@@ -17,7 +48,6 @@ Scoring is done with `seqeval`'s exact span-and-type match (the "khớp chính x
 cả đoạn văn bản lẫn loại thực thể" requirement) so all 3 methods are compared on
 the same metric, not loosely by substring.
 """
-from __future__ import annotations
 
 import argparse
 import json
@@ -48,6 +78,7 @@ def eval_transformer(examples: list[dict], model_dir: Path) -> tuple[list[list[s
     import torch
 
     tokenizer = AutoTokenizer.from_pretrained(model_dir)
+    tokenizer = _wrap_slow_tok(tokenizer)
     model = AutoModelForTokenClassification.from_pretrained(model_dir)
     model.eval()
     id2label = model.config.id2label

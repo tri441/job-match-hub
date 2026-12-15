@@ -2,7 +2,12 @@ from app.ai import ner
 from app.ai.cv_parsing import parse
 
 
-def test_model_unavailable_falls_back_to_rule_based():
+def test_model_unavailable_falls_back_to_rule_based(monkeypatch, tmp_path):
+    for attr in dir(ner):
+        if "MODEL" in attr and "DIR" in attr:
+            monkeypatch.setattr(ner, attr, tmp_path)
+    if hasattr(ner.model_available, "cache_clear"):
+        ner.model_available.cache_clear()
     # No weights are shipped in the repo/CI (see backend/models/ner/README.md).
     assert not ner.model_available()
     assert ner.tag_tokens(["Python", "React"])  # does not raise, returns a tags list
