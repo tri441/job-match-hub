@@ -29,35 +29,40 @@ def _wrap_slow_tok(tok):
             return enc
     return _SlowWrap()
 
-"""Compare Rule-based, PhoBERT and XLM-R on the synthetic NER test split.
+"""Compare Rule-based, PhoBERT and XLM-R on synthetic NER splits (val or test).
 
-Usage (after `python generate_synthetic.py` and, optionally, after training in
-`train_ner.ipynb` and downloading the weights locally):
+Usage:
 
+    # Validation run (use this split to choose hybrid routing / thresholds):
     python ml/ner/evaluate_ner.py \
-        --test ml/ner/data/test.jsonl \
+        --split val \
         --phobert-dir ml/ner/runs/phobert \
         --xlmr-dir ml/ner/runs/xlmr
 
-Any `--*-dir` that does not exist (or has no model weights) is skipped with a
-message instead of failing, so this script also runs with *no* trained models —
-in that case it reports the Rule-based micro-F1 only, which is the number that
-matters for the "chưa huấn luyện trên CV thật" baseline check in Gói 6b.
+    # Final held-out test run (do not use to tune routing or thresholds):
+    python ml/ner/evaluate_ner.py \
+        --split test \
+        --phobert-dir ml/ner/runs/phobert \
+        --xlmr-dir ml/ner/runs/xlmr
 
-Scoring is done with `seqeval`'s exact span-and-type match (the "khớp chính xác
-cả đoạn văn bản lẫn loại thực thể" requirement) so all 3 methods are compared on
-the same metric, not loosely by substring.
+Any `--*-dir` that lacks `config.json` or weight files is skipped with a
+message instead of failing, so this script also runs with no trained models.
+
+Scoring uses `seqeval`'s exact span-and-type match so all methods are compared
+on identical Precision, Recall, and F1 definitions.
 """
 
 import argparse
 import json
 import sys
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+DATA_DIR = Path(__file__).parent / "data"
 sys.path.insert(0, str(ROOT / "backend"))  # import app.ai.ner like the backend does
 
-from app.ai.ner import rule_based_tag_tokens  # noqa: E402
+from app.ai.ner import ENTITY_TYPES, rule_based_tag_tokens  # noqa: E402
 
 
 def load_split(path: Path) -> list[dict]:
@@ -70,9 +75,15 @@ def eval_rule_based(examples: list[dict]) -> tuple[list[list[str]], list[list[st
     return gold, pred
 
 
-def eval_transformer(examples: list[dict], model_dir: Path) -> tuple[list[list[str]], list[list[str]]] | None:
+def _has_model_weights(model_dir: Path) -> bool:
     if not (model_dir / "config.json").exists():
-        print(f"  [skip] {model_dir} has no config.json — not trained/downloaded yet")
+        return False
+    return (model_dir / "pytorch_model.bin").exists() or any(model_dir.glob("*.safetensors"))
+
+
+def eval_transformer(examples: list[dict], model_dir: Path) -> tuple[list[list[str]], list[list[str]]] | None:
+    if not _has_model_weights(model_dir):
+        print(f"  [skip] {model_dir} has no config.json/weights — not trained/downloaded yet")
         return None
     from transformers import AutoModelForTokenClassification, AutoTokenizer
     import torch
@@ -103,29 +114,102 @@ def eval_transformer(examples: list[dict], model_dir: Path) -> tuple[list[list[s
     return gold, pred
 
 
-def report(name: str, gold: list[list[str]], pred: list[list[str]]) -> None:
-    from seqeval.metrics import classification_report, f1_score
-    f1 = f1_score(gold, pred)
-    print(f"\n=== {name} — micro-F1 (exact span+type match): {f1:.4f} ===")
-    print(classification_report(gold, pred, digits=3, zero_division=0))
+def report(name: str, gold: list[list[str]], pred: list[list[str]]) -> dict[str, dict[str, float | int]]:
+    from seqeval.metrics import classification_report, f1_score, precision_score, recall_score
+
+    p = precision_score(gold, pred, zero_division=0)
+    r = recall_score(gold, pred, zero_division=0)
+    f1 = f1_score(gold, pred, zero_division=0)
+    print(f"\n=== {name} — micro-P: {p:.4f} | micro-R: {r:.4f} | micro-F1: {f1:.4f} (exact span+type match) ===")
+    print(classification_report(gold, pred, digits=4, zero_division=0))
+    return classification_report(gold, pred, output_dict=True, zero_division=0)
+
+
+def _fmt_prf(row: dict[str, float | int] | None) -> str:
+    if not row:
+        return "0.0000 / 0.0000 / 0.0000"
+    return f"{float(row['precision']):.4f} / {float(row['recall']):.4f} / {float(row['f1-score']):.4f}"
+
+
+def print_comparison_table(
+    split_label: str,
+    results: list[tuple[str, dict[str, dict[str, float | int]]]],
+) -> None:
+    if not results:
+        return
+    ref = results[0][1]
+    headers = ["Entity", "Support", *(f"{name} (P / R / F1)" for name, _ in results)]
+    print(f"\n=== Per-entity comparison (split={split_label}, exact span+type match) ===")
+    print("| " + " | ".join(headers) + " |")
+    print("| " + " | ".join(["---", "---:", *("---:" for _ in results)]) + " |")
+    for key in [*ENTITY_TYPES, "micro avg", "macro avg"]:
+        support = int(ref.get(key, {}).get("support", 0))
+        cells = [_fmt_prf(details.get(key)) for _, details in results]
+        print("| " + " | ".join([key, str(support), *cells]) + " |")
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--test", type=Path, default=Path(__file__).parent / "data" / "test.jsonl")
+    ap.add_argument(
+        "--split",
+        choices=["val", "test"],
+        default=None,
+        help="Dataset split under ml/ner/data/ (default: val)",
+    )
+    ap.add_argument(
+        "--data",
+        type=Path,
+        default=None,
+        help="Optional explicit JSONL path (cannot be combined with --split or --test)",
+    )
+    ap.add_argument(
+        "--test",
+        type=Path,
+        default=None,
+        help="Deprecated alias for --data (kept for backwards compatibility)",
+    )
     ap.add_argument("--phobert-dir", type=Path, default=Path(__file__).parent / "runs" / "phobert")
     ap.add_argument("--xlmr-dir", type=Path, default=Path(__file__).parent / "runs" / "xlmr")
     args = ap.parse_args()
 
-    examples = load_split(args.test)
-    print(f"Loaded {len(examples)} test examples from {args.test}")
+    if args.data is not None and args.test is not None:
+        ap.error("Pass only one of --data or --test.")
+    explicit_path = args.data or args.test
+    if args.split is not None and explicit_path is not None:
+        ap.error("Pass either --split or --data/--test, not both.")
 
-    report("Rule-based (regex + skills.yaml)", *eval_rule_based(examples))
+    if explicit_path is not None:
+        data_path = explicit_path
+        split_label = explicit_path.stem
+    else:
+        split_label = args.split or "val"
+        data_path = DATA_DIR / f"{split_label}.jsonl"
+
+    if not data_path.exists():
+        ap.error(f"Dataset file not found: {data_path}")
+
+    examples = load_split(data_path)
+    if not examples:
+        ap.error(f"No examples found in {data_path}")
+
+    layouts = sorted({ex["layout"] for ex in examples if "layout" in ex})
+    langs = Counter(ex.get("lang", "unknown") for ex in examples)
+    print(
+        f"Loaded {len(examples)} {split_label} examples from {data_path} "
+        f"(layouts={layouts}, langs={dict(sorted(langs.items()))})"
+    )
+    if split_label == "test":
+        print("[note] Test split is for final evaluation only — do not use it to tune routing or thresholds.")
+
+    results: list[tuple[str, dict[str, dict[str, float | int]]]] = []
+    results.append(("Rule-based", report("Rule-based (regex + skills.yaml)", *eval_rule_based(examples))))
 
     for name, model_dir in [("PhoBERT", args.phobert_dir), ("XLM-R", args.xlmr_dir)]:
         result = eval_transformer(examples, model_dir)
         if result:
-            report(name, *result)
+            results.append((name, report(name, *result)))
+
+    print_comparison_table(split_label, results)
 
 
 if __name__ == "__main__":
