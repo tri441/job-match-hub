@@ -6,10 +6,11 @@ import { BackButton, Bar, toast } from "../ui";
 import { CATEGORIES, inCategory } from "../categories";
 import Pagination from "../components/Pagination";
 import LocationIllustration from "../components/LocationIllustration";
+import ScoreBreakdown, { Explanation } from "../components/ScoreBreakdown";
 
 type Part = { key: string; status: string; points: number; max: number };
 type Score = { total: number; parts: Part[]; matched: string[]; missing: string[] };
-type Job = { id: number; title: string; company: string; location: string; salary: number; min_years: number; skills: string[]; description: string; deadline: string | null; saved: boolean; closed: boolean; score: Score | null; contact_email?: string | null; contact_phone?: string };
+type Job = { id: number; title: string; company: string; location: string; salary: number; min_years: number; skills: string[]; description: string; deadline: string | null; saved: boolean; closed: boolean; score: Score | null; explanation?: Explanation; contact_email?: string | null; contact_phone?: string };
 type Data = { role: string | null; has_profile: boolean; pending: boolean; jobs: Job[] };
 
 function useJobs(path: string) {
@@ -235,6 +236,7 @@ function Detail({ id }: { id: string }) {
   const role = data?.role;
   const candidate = role === "candidate";
   const keywords = job ? [...new Set([job.title.replace(/\s*\(.*\)|^(Lập trình viên|Kỹ sư|Chuyên viên|Nhân viên)\s+/g, ""), job.skills.slice(0, 2).join(" "), ...job.skills])] : [];
+  const whatIfBySkill = new Map((job?.explanation?.what_if ?? []).map((item) => [item.skill, item]));
   return (
     <main className="wide detail">
       <BackButton to="/jobs" />
@@ -268,20 +270,33 @@ function Detail({ id }: { id: string }) {
           {job.score && <section>
             <h2>{t("why")}</h2>
             {data.pending && <p className="draft">{t("analysing")}</p>}
-            {job.score.parts.map((p) => (
-              <div key={p.key}>
-                <Bar label={t(`${p.key}Part`)} points={p.points} max={p.max} />
-                {p.status !== "ok" && <p className="muted">{t(p.status === "pending" ? "analysing" : p.status)}</p>}
-                {p.key === "skills" && <p>{t("matched")} ({job.score!.matched.length}/{job.skills.length}): {job.score!.matched.join(", ") || "—"}<br />{t("missing")}: {job.score!.missing.join(", ") || "—"}</p>}
-              </div>
-            ))}
+            {job.explanation ? (
+              <ScoreBreakdown explanation={job.explanation} totalSkills={job.skills.length} />
+            ) : (
+              job.score.parts.map((p) => (
+                <div key={p.key}>
+                  <Bar label={t(`${p.key}Part`)} points={p.points} max={p.max} />
+                  {p.status !== "ok" && <p className="muted">{t(p.status === "pending" ? "analysing" : p.status)}</p>}
+                  {p.key === "skills" && <p>{t("matched")} ({job.score!.matched.length}/{job.skills.length}): {job.score!.matched.join(", ") || "—"}<br />{t("missing")}: {job.score!.missing.join(", ") || "—"}</p>}
+                </div>
+              ))
+            )}
           </section>}
           {candidate && <section>
             <h2>{t("skillGap")}</h2>
             {!job.score ? <p>{t("gapNoProfile")} <Link to="/profile">{t("profile")}</Link></p>
               : job.score.missing.length === 0 ? <p>{t("noGap")}</p> : <>
                 <p className="muted">{t("gapHint")}</p>
-                <ul className="gap">{job.score.missing.map((skill) => <li key={skill}><strong>{skill}</strong> <button type="button" onClick={() => addSkill(job.id, skill)}>{t("haveSkill")}</button></li>)}</ul>
+                <ul className="gap">{job.score.missing.map((skill) => {
+                  const wi = whatIfBySkill.get(skill);
+                  return (
+                    <li key={skill}>
+                      <strong>{skill}</strong>{" "}
+                      {wi && <span className="muted">({t("whatIfBadge", { delta: wi.delta })})</span>}{" "}
+                      <button type="button" onClick={() => addSkill(job.id, skill)}>{t("haveSkill")}</button>
+                    </li>
+                  );
+                })}</ul>
               </>}
           </section>}
           {candidate && <SimilarJobs jobId={id} />}

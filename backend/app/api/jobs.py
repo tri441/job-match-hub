@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select, text
 
 from .. import worker
-from ..ai import matching
+from ..ai import explain, matching
 from ..core import Session
 from ..models import CvUpload, Job, JobView, Profile, SavedJob, User
 from ..services.auth import limit
@@ -28,7 +28,7 @@ def optional_user(session: str | None = Cookie(None)) -> User | None:
 OPEN = (Job.status == "open") & (Job.deadline.is_(None) | (Job.deadline >= func.current_date()))
 
 
-def present(db, user: User | None, jobs: list[Job]):
+def present(db, user: User | None, jobs: list[Job], include_explanation: bool = False):
     """Scores, saved state and employer contacts exist only in responses to a signed-in candidate."""
     mine = user.id if user and user.role == "candidate" else None
     profile = db.get(Profile, mine) if mine else None
@@ -37,10 +37,14 @@ def present(db, user: User | None, jobs: list[Job]):
     today = date.today()
     items = []
     for j in jobs:
+        cos = cosine.get(j.id)
+        score_data = matching.score(profile.data, j, cos) if profile else None
         item = {"id": j.id, "title": j.title, "company": j.company, "location": j.location, "salary": j.salary_million_vnd,
                 "min_years": j.min_years, "skills": j.skills, "description": j.description, "deadline": j.deadline,
                 "saved": j.id in saved, "closed": j.status != "open" or bool(j.deadline and j.deadline < today),
-                "score": matching.score(profile.data, j, cosine.get(j.id)) if profile else None}
+                "score": score_data}
+        if profile and include_explanation:
+            item["explanation"] = explain.explain_score(profile.data, j, cos, base_score=score_data)
         if mine:
             item |= {"contact_email": j.contact_email, "contact_phone": j.contact_phone}
         items.append(item)
@@ -147,7 +151,7 @@ def detail(job_id: int, record: bool = True, user: User | None = Depends(optiona
         job = find(db, job_id, mine)
         if record and mine:  # polling for a fresh score is not a new view
             db.add(JobView(user_id=mine, job_id=job_id))
-        return present(db, user, [job])
+        return present(db, user, [job], include_explanation=True)
 
 
 class Report(BaseModel):
