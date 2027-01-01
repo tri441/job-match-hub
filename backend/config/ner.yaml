@@ -1,0 +1,26 @@
+version: 1
+min_confidence: 0.50
+
+merge:
+  conflict_strategy: primary_then_length_then_confidence
+  deduplicate_same_span: true
+
+entities:
+  SCHOOL:
+    primary: transformer
+    fallback: rule_based
+  DEGREE:
+    primary: transformer
+    fallback: rule_based
+  TIME:
+    primary: rule_based
+    fallback: transformer
+  TITLE:
+    primary: transformer
+    fallback: rule_based
+  COMPANY:
+    primary: transformer
+    fallback: rule_based
+  SKILL:
+    primary: rule_based
+    fallback: none

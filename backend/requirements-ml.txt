@@ -1,1 +1,4 @@
+# Optional ML inference dependencies (embeddings).
+# OCR dependencies (pytesseract, pypdfium2, Pillow) are already in requirements.txt.
+# NER training/eval dependencies live in ../ml/ner/requirements.txt.
 sentence-transformers>=3

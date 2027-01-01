@@ -17,20 +17,21 @@ Design notes (see annotation_guideline.md for the full rationale):
   so entity spans are exact token ranges -> safe for seqeval exact-span scoring.
 
 Output: JSONL files, one example per CV, each example:
-  {"layout": int, "lang_mix": "vi"|"en"|"mixed", "tokens": [...], "ner_tags": [...]}
-written to ml/ner/data/{train,val,test}.jsonl, plus ml/ner/data/labels.txt.
+  {"layout": int, "lang": "vi"|"en", "tokens": [...], "ner_tags": [...]}
+written to <out_dir>/{train,val,test}.jsonl, plus <out_dir>/labels.txt.
+Existing dataset files are never overwritten.
 """
 from __future__ import annotations
 
+import argparse
 import json
 import random
+import sys
 from pathlib import Path
 
 OUT_DIR = Path(__file__).parent / "data"
 ENTITY_TYPES = ["SCHOOL", "DEGREE", "TIME", "TITLE", "COMPANY", "SKILL"]
 LABELS = ["O"] + [f"{p}-{t}" for t in ENTITY_TYPES for p in ("B", "I")]
-
-random.seed(13)
 
 # ---------------------------------------------------------------------------
 # Value pools (bilingual). None of these are real people/companies; they are
@@ -268,34 +269,78 @@ def make_example(layout_id: int) -> dict:
     return {"layout": layout_id, "lang": lang, "tokens": tokens, "ner_tags": tags}
 
 
-def generate(total: int = 400) -> dict[str, list[dict]]:
+def generate(total: int = 400, seed: int = 13) -> dict[str, list[dict]]:
     out: dict[str, list[dict]] = {"train": [], "val": [], "test": []}
     # proportion by number of layouts in each split, so each layout gets a
     # similar number of examples regardless of which split it lives in
     per_layout = max(1, total // len(LAYOUTS))
-    for split, layout_ids in LAYOUT_SPLIT.items():
-        for lid in layout_ids:
-            for _ in range(per_layout):
-                out[split].append(make_example(lid))
-    for split in out:
-        random.shuffle(out[split])
+    state = random.getstate()
+    random.seed(seed)
+    try:
+        for split, layout_ids in LAYOUT_SPLIT.items():
+            for lid in layout_ids:
+                for _ in range(per_layout):
+                    out[split].append(make_example(lid))
+        for split in out:
+            random.shuffle(out[split])
+    finally:
+        random.setstate(state)
     return out
 
 
-def write(out: dict[str, list[dict]]) -> None:
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    (OUT_DIR / "labels.txt").write_text("\n".join(LABELS) + "\n", encoding="utf-8")
+def _ensure_no_existing_outputs(out_dir: Path, splits: tuple[str, ...] = ("train", "val", "test")) -> None:
+    existing = [
+        out_dir / name
+        for name in ("labels.txt", *(f"{split}.jsonl" for split in splits))
+        if (out_dir / name).exists()
+    ]
+    if existing:
+        joined = ", ".join(str(p) for p in existing)
+        raise FileExistsError(
+            f"Refusing to overwrite existing dataset file(s): {joined}. "
+            "Choose a new output directory with --out-dir."
+        )
+
+
+def write(out: dict[str, list[dict]], out_dir: Path = OUT_DIR) -> None:
+    _ensure_no_existing_outputs(out_dir, tuple(out.keys()))
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "labels.txt").write_text("\n".join(LABELS) + "\n", encoding="utf-8")
     for split, examples in out.items():
-        path = OUT_DIR / f"{split}.jsonl"
+        path = out_dir / f"{split}.jsonl"
         with path.open("w", encoding="utf-8") as f:
             for ex in examples:
                 f.write(json.dumps(ex, ensure_ascii=False) + "\n")
         print(f"{split}: {len(examples)} examples -> {path}")
 
 
-if __name__ == "__main__":
-    data = generate(400)
-    write(data)
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--seed", type=int, default=13, help="Random seed (default: 13)")
+    ap.add_argument("--total", type=int, default=400, help="Approximate total CVs across all layouts (default: 400)")
+    ap.add_argument(
+        "--out-dir",
+        type=Path,
+        default=OUT_DIR,
+        help="Output directory; must not already contain dataset JSONL/labels files",
+    )
+    args = ap.parse_args()
+
+    if args.total < 1:
+        ap.error("--total must be >= 1")
+
+    try:
+        _ensure_no_existing_outputs(args.out_dir, tuple(LAYOUT_SPLIT.keys()))
+        data = generate(total=args.total, seed=args.seed)
+        write(data, out_dir=args.out_dir)
+    except FileExistsError as exc:
+        print(exc, file=sys.stderr)
+        raise SystemExit(1) from exc
+
     total = sum(len(v) for v in data.values())
-    print(f"Total: {total} synthetic CVs across {len(LAYOUTS)} layouts "
+    print(f"Total: {total} synthetic CVs (seed={args.seed}) across {len(LAYOUTS)} layouts "
           f"(train layouts={LAYOUT_SPLIT['train']}, val={LAYOUT_SPLIT['val']}, test={LAYOUT_SPLIT['test']})")
+
+
+if __name__ == "__main__":
+    main()

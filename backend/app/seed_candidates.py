@@ -9,10 +9,18 @@ from .models import Profile, User
 from .services.auth import hasher
 from .worker import embed_missing
 
-# skills, years, consents to employer visibility
-PEOPLE = [(["Python", "FastAPI", "PostgreSQL", "Git"], 4, True), (["Python", "Docker"], 1, True),
-          (["Python", "FastAPI", "SQL"], 3, False), (["React", "TypeScript", "CSS"], 2, True),
-          (["Java", "Spring Boot", "SQL"], 3, True), (["Python", "FastAPI", "PostgreSQL"], 5, False)]
+PEOPLE = [
+    (["Python", "FastAPI", "PostgreSQL", "Git"], 4, True),
+    (["Python", "Docker"], 1, True),
+    (["Python", "FastAPI", "SQL"], 3, False),
+    (["React", "TypeScript", "CSS"], 2, True),
+    (["Java", "Spring Boot", "SQL"], 3, True),
+    (["Python", "FastAPI", "PostgreSQL"], 5, False),
+    (["Python", "FastAPI", "Docker", "SQL"], 3, True),
+    (["Python", "PostgreSQL", "Docker", "Linux"], 2, True),
+    (["Python", "FastAPI", "PostgreSQL", "REST API", "Git"], 4, True),
+    (["Python", "SQL", "Docker", "CI/CD", "Linux"], 3, True),
+]
 
 
 def main() -> None:

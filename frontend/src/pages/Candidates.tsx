@@ -5,7 +5,7 @@ import { api } from "../api";
 import { BackButton, Bar } from "../ui";
 
 type Candidate = { rank: number; total: number; parts: { key: string; status: string; points: number; max: number }[]; matched: string[]; missing: string[]; other: string[] };
-type Data = { title: string; pending: boolean; candidates: Candidate[] };
+type Data = { title: string; pending: boolean; suppressed?: boolean; min_pool_size?: number; candidates: Candidate[] };
 
 export default function Candidates() {
   const { t } = useTranslation();
@@ -30,7 +30,8 @@ export default function Candidates() {
       <p className="muted">{t("anonymousNote")}</p>
       {error && <p className="error" role="alert">{t(error)}</p>}
       {data?.pending && <p className="draft">{t("candidatePending")}</p>}
-      {data?.candidates.length === 0 && <p>{t("noCandidates")}</p>}
+      {data?.suppressed && <p className="draft">{t("poolSuppressed", { k: data.min_pool_size ?? 5 })}</p>}
+      {data && !data.suppressed && data.candidates.length === 0 && <p>{t("noCandidates")}</p>}
       {data?.candidates.map((c) => (
         <article key={c.rank}><div>
           <h2>{t("candidateNo", { n: c.rank })} · {c.total}/100</h2>

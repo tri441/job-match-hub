@@ -1,27 +1,65 @@
 name: ci
+permissions:
+  contents: read
 on: [push, pull_request]
 jobs:
   backend:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.13"]
     services:
       db:
         image: pgvector/pgvector:pg16
-        env: {POSTGRES_USER: app, POSTGRES_PASSWORD: app, POSTGRES_DB: jobhub_test}
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: jobhub_test
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U app" --health-interval 5s --health-retries 10
-    env: {DATABASE_URL: "postgresql+psycopg://app:app@localhost:5432/jobhub_test", SEED_PASSWORD: "Ci-Test-Passw0rd!"}
-    defaults: {run: {working-directory: backend}}
+    env:
+      DATABASE_URL: "postgresql+psycopg://app:app@localhost:5432/jobhub_test"
+      SEED_PASSWORD: "Ci-Test-Passw0rd!"
+    defaults:
+      run:
+        working-directory: backend
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: {python-version: "3.11"}
+        with:
+          python-version: ${{ matrix.python-version }}
       - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-vie
       - run: pip install -r requirements.txt && alembic upgrade head && pytest -q
+  eval:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python-version: "3.11"
+          - os: ubuntu-latest
+            python-version: "3.13"
+          - os: macos-latest
+            python-version: "3.13"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: pip install -r eval/requirements.txt
+      - run: python -m pytest -q eval/test_eval.py
   frontend:
     runs-on: ubuntu-latest
-    defaults: {run: {working-directory: frontend}}
+    defaults:
+      run:
+        working-directory: frontend
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: {node-version: lts/*}
-      - run: npm install && npm run build
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci && npm run build

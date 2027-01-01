@@ -3,26 +3,39 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from "reac
 import { useTranslation } from "react-i18next";
 import { api } from "../api";
 import { BackButton, Bar, toast } from "../ui";
-import { CATEGORIES, inCategory } from "../categories";
+import { CATEGORIES } from "../categories";
 import Pagination from "../components/Pagination";
 import LocationIllustration from "../components/LocationIllustration";
+import ScoreBreakdown, { Explanation } from "../components/ScoreBreakdown";
 
+type RelatedSkill = { skill: string; group: string; for_missing: string[] };
+type RelatedSkills = { already_have: RelatedSkill[]; learn_next: RelatedSkill[] };
+type JobExplanation = Explanation & { related_skills?: RelatedSkills };
 type Part = { key: string; status: string; points: number; max: number };
 type Score = { total: number; parts: Part[]; matched: string[]; missing: string[] };
-type Job = { id: number; title: string; company: string; location: string; salary: number; min_years: number; skills: string[]; description: string; deadline: string | null; saved: boolean; closed: boolean; score: Score | null; contact_email?: string | null; contact_phone?: string };
-type Data = { role: string | null; has_profile: boolean; pending: boolean; jobs: Job[] };
+type Job = { id: number; title: string; company: string; location: string; salary: number; min_years: number; skills: string[]; description: string; deadline: string | null; saved: boolean; closed: boolean; score: Score | null; explanation?: JobExplanation; contact_email?: string | null; contact_phone?: string };
+type Facets = { cities: string[]; skills: string[] };
+type Data = { role: string | null; has_profile: boolean; pending: boolean; total?: number; limit?: number; offset?: number; facets?: Facets; jobs: Job[] };
+type SkillAddResult = { skill: string; added: boolean; base_total: number; new_total: number; delta: number; pending: boolean; cosine_held_constant: boolean };
 
 function useJobs(path: string) {
   const go = useNavigate();
   const here = useLocation();
   const [data, setData] = useState<Data>();
   const [error, setError] = useState("");
+  const [skillNotice, setSkillNotice] = useState<SkillAddResult | null>(null);
   const fail = useCallback((e: Error) => { setError(e.message); }, []);
-  useEffect(() => { api(path).then(setData).catch(fail); }, [path, fail]);
+  useEffect(() => {
+    let cancelled = false;
+    setError("");
+    api(path).then((d) => { if (!cancelled) setData(d); }).catch((e) => { if (!cancelled) fail(e); });
+    return () => { cancelled = true; };
+  }, [path, fail]);
   const pending = data?.pending;
   useEffect(() => {
     if (!pending) return;
-    const timer = setInterval(() => api(`${path}?record=false`).then(setData).catch(fail), 3000);
+    const sep = path.includes("?") ? "&" : "?";
+    const timer = setInterval(() => api(`${path}${sep}record=false`).then(setData).catch(fail), 3000);
     return () => clearInterval(timer);
   }, [pending, path, fail]);
   const login = () => go(`/login?next=${encodeURIComponent(here.pathname + here.search)}`);
@@ -35,8 +48,14 @@ function useJobs(path: string) {
     }).catch((e: Error) => toast(e.message));
   };
   const addSkill = (jobId: number, skill: string) => api(`/jobs/${jobId}/skills`, { skill })
-    .then(() => api(`${path}?record=false`)).then((d) => { setData(d); toast("skillAdded"); }).catch((e: Error) => toast(e.message));
-  return { data, error, toggle, addSkill, login };
+    .then((res: SkillAddResult) => {
+      setSkillNotice(res);
+      toast(res.added ? "skillAdded" : "skillAlreadyHaveToast");
+      return api(`${path}${path.includes("?") ? "&" : "?"}record=false`);
+    })
+    .then((d) => setData(d))
+    .catch((e: Error) => toast(e.message));
+  return { data, error, skillNotice, toggle, addSkill, login };
 }
 
 function Ring({ value }: { value: number }) {
@@ -75,15 +94,35 @@ function Meta({ job }: { job: Job }) {
 }
 
 const fold = (s: string) => s.toLowerCase().replace(/^(tp\.?|thành phố)\s*/, "").replace(/^(hcm|tphcm|sài gòn)$/, "hồ chí minh");
-const YEARS: Record<string, (n: number) => boolean> = { "0": (n) => n === 0, "2": (n) => n >= 1 && n <= 2, "3": (n) => n >= 3 };
-const PAY: Record<string, (n: number) => boolean> = { low: (n) => n > 0 && n < 15, mid: (n) => n >= 15 && n <= 20, high: (n) => n > 20 };
 
 export function JobList() {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
-  const { data, error, toggle } = useJobs("/jobs");
-  const [filters, setFilters] = useState(true);
   const get = (k: string) => params.get(k) ?? "";
+  const qParam = get("q").trim();
+  const catParam = get("cat");
+  const cityParam = get("city");
+  const skillParam = get("skill");
+  const expParam = get("exp");
+  const payParam = get("pay");
+  const viewParam = get("view");
+  const pageSize = catParam ? 10 : 8;
+  const requestedPage = Math.max(1, Number.parseInt(get("page"), 10) || 1);
+
+  const query = new URLSearchParams();
+  if (qParam) query.set("q", qParam);
+  if (catParam) query.set("cat", catParam);
+  if (cityParam) query.set("city", cityParam);
+  if (skillParam) query.set("skill", skillParam);
+  if (expParam) query.set("exp", expParam);
+  if (payParam) query.set("pay", payParam);
+  query.set("view", viewParam || "auto");
+  query.set("limit", String(pageSize));
+  query.set("offset", String((requestedPage - 1) * pageSize));
+  const apiPath = `/jobs?${query.toString()}`;
+
+  const { data, error, toggle } = useJobs(apiPath);
+  const [filters, setFilters] = useState(true);
   const set = (changes: Record<string, string>) => {
     const next = new URLSearchParams(params);
     if (!("page" in changes)) next.delete("page");
@@ -93,26 +132,25 @@ export function JobList() {
   const [text, setText] = useState(get("q"));
   useEffect(() => setText(params.get("q") ?? ""), [params]);
 
+  useEffect(() => {
+    if (!data || data.total === undefined) return;
+    const maxPage = Math.max(1, Math.ceil(data.total / pageSize));
+    if (data.offset === (requestedPage - 1) * pageSize && requestedPage > maxPage) {
+      const next = new URLSearchParams(params);
+      next.set("page", String(maxPage));
+      setParams(next, { replace: true });
+    }
+  }, [data, pageSize, requestedPage, params, setParams]);
+
   const jobs = data?.jobs ?? [];
   const candidate = data?.role === "candidate";
-  const view = get("view") || (data?.has_profile ? "recommended" : "all");
-  const words = get("q").toLowerCase().split(/\s+/).filter(Boolean);
-  let shown = jobs.filter((j) => (view === "saved" ? j.saved : !j.closed)
-    && words.every((w) => `${j.title} ${j.company} ${j.skills.join(" ")}`.toLowerCase().includes(w))
-    && inCategory(j, get("cat"))
-    && (!get("city") || j.location === get("city"))
-    && (!get("skill") || j.skills.includes(get("skill")))
-    && (!YEARS[get("exp")] || YEARS[get("exp")](j.min_years))
-    && (!PAY[get("pay")] || PAY[get("pay")](j.salary)));
-  if (view === "recommended") shown = [...shown].sort((a, b) => (b.score?.total ?? 0) - (a.score?.total ?? 0));
-  const cities = [...new Set(jobs.map((j) => j.location).filter(Boolean))].sort();
-  const skills = [...new Set(jobs.flatMap((j) => j.skills))].sort();
-  const category = CATEGORIES.find((c) => c.id === get("cat"));
-  const pageSize = category ? 10 : 8;
-  const totalPages = Math.max(1, Math.ceil(shown.length / pageSize));
-  const requestedPage = Number.parseInt(get("page"), 10) || 1;
+  const view = viewParam || (data?.has_profile ? "recommended" : "all");
+  const total = data?.total ?? jobs.length;
+  const cities = data?.facets?.cities ?? [];
+  const skills = data?.facets?.skills ?? [];
+  const category = CATEGORIES.find((c) => c.id === catParam);
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const page = Math.max(1, Math.min(totalPages, requestedPage));
-  const visibleJobs = shown.slice((page - 1) * pageSize, page * pageSize);
 
   function nearMe() {
     const choose = () => { toast("chooseCity"); document.getElementById("city")?.focus(); };
@@ -133,7 +171,7 @@ export function JobList() {
   return (
     <main className="portal">
       <div className="banner">
-        <h1>{t("jobsFor", { what: get("q") || (category ? t(category.id) : "") })} ({shown.length})</h1>
+        <h1>{t("jobsFor", { what: get("q") || (category ? t(category.id) : "") })} ({total})</h1>
         <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); set({ q: text.trim() }); }}>
           <span className="keyword">
             <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t("keyword")} aria-label={t("keyword")} />
@@ -158,10 +196,10 @@ export function JobList() {
       {candidate && !data.has_profile && <p className="draft">{t("noProfile")} <Link to="/profile">{t("createNow")}</Link></p>}
       {data?.pending && <p className="draft">{t("analysing")}</p>}
       {error && <p className="error" role="alert">{t(error)}</p>}
-      {data && shown.length === 0 && <p>{t("noResults")}</p>}
-      {get("city") && <LocationIllustration key={get("city")} city={get("city")} />}
+      {data && total === 0 && <p>{t("noResults")}</p>}
+      {cityParam && <LocationIllustration key={cityParam} city={cityParam} />}
       <div className="paginated-jobs" key={params.toString()}>
-      {visibleJobs.map((job, index) => (
+      {jobs.map((job, index) => (
         <article key={job.id} style={{ animationDelay: `${index * 35}ms` }}>
           {job.score && <Ring value={job.score.total} />}
           <div>
@@ -178,7 +216,19 @@ export function JobList() {
   );
 }
 
-type Similar = { pending: boolean; jobs: { id: number; title: string; company: string }[] };
+type SimilarJob = {
+  id: number;
+  title: string;
+  company: string;
+  cosine: number | null;
+  shared_skills?: string[];
+  skill_overlap?: number;
+  same_location?: boolean;
+  same_company?: boolean;
+  mode?: "embedding" | "skill_overlap";
+  reasons?: string[];
+};
+type Similar = { pending: boolean; mode?: "embedding" | "skill_overlap"; jobs: SimilarJob[] };
 
 function SimilarJobs({ jobId }: { jobId: string }) {
   const { t } = useTranslation();
@@ -188,8 +238,28 @@ function SimilarJobs({ jobId }: { jobId: string }) {
   return (
     <section id="similar">
       <h2>{t("similarJobs")}</h2>
-      {data.pending && <p className="draft">{t("similarPending")}</p>}
-      <ul>{data.jobs.map((j) => <li key={j.id}><Link to={`/jobs/${j.id}`}>{j.title}</Link> <span className="muted">({j.company})</span></li>)}</ul>
+      {data.pending && <p className="draft">{t(data.jobs.length ? "similarPendingFallback" : "similarPending")}</p>}
+      <ul>
+        {data.jobs.map((j) => {
+          const bits: string[] = [];
+          if (j.mode === "embedding" && j.cosine !== null) {
+            bits.push(t("similarReasonEmbedding", { cosine: j.cosine.toFixed(2) }));
+          } else if (j.skill_overlap !== undefined) {
+            bits.push(t("similarReasonOverlap", { pct: Math.round(j.skill_overlap * 100) }));
+          }
+          if (j.shared_skills && j.shared_skills.length > 0) {
+            bits.push(t("similarSharedSkills", { skills: j.shared_skills.join(", ") }));
+          }
+          if (j.same_location) bits.push(t("similarSameLocation"));
+          if (j.same_company) bits.push(t("similarSameCompany"));
+          return (
+            <li key={j.id}>
+              <Link to={`/jobs/${j.id}`}>{j.title}</Link> <span className="muted">({j.company})</span>
+              {bits.length > 0 && <div className="muted" style={{ fontSize: "0.9em" }}>{bits.join(" · ")}</div>}
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }
@@ -221,12 +291,15 @@ export function JobDetail() {
 
 function Detail({ id }: { id: string }) {
   const { t } = useTranslation();
-  const { data, error, toggle, addSkill, login } = useJobs(`/jobs/${id}`);
+  const { data, error, skillNotice, toggle, addSkill, login } = useJobs(`/jobs/${id}`);
   const contact = useRef<HTMLDialogElement>(null);
   const job = data?.jobs[0];
   const role = data?.role;
   const candidate = role === "candidate";
   const keywords = job ? [...new Set([job.title.replace(/\s*\(.*\)|^(Lập trình viên|Kỹ sư|Chuyên viên|Nhân viên)\s+/g, ""), job.skills.slice(0, 2).join(" "), ...job.skills])] : [];
+  const whatIfBySkill = new Map((job?.explanation?.what_if ?? []).map((item) => [item.skill, item]));
+  const related = job?.explanation?.related_skills;
+  const hasRelated = Boolean(related && (related.already_have.length > 0 || related.learn_next.length > 0));
   return (
     <main className="wide detail">
       <BackButton to="/jobs" />
@@ -260,21 +333,73 @@ function Detail({ id }: { id: string }) {
           {job.score && <section>
             <h2>{t("why")}</h2>
             {data.pending && <p className="draft">{t("analysing")}</p>}
-            {job.score.parts.map((p) => (
-              <div key={p.key}>
-                <Bar label={t(`${p.key}Part`)} points={p.points} max={p.max} />
-                {p.status !== "ok" && <p className="muted">{t(p.status === "pending" ? "analysing" : p.status)}</p>}
-                {p.key === "skills" && <p>{t("matched")} ({job.score!.matched.length}/{job.skills.length}): {job.score!.matched.join(", ") || "—"}<br />{t("missing")}: {job.score!.missing.join(", ") || "—"}</p>}
-              </div>
-            ))}
+            {job.explanation ? (
+              <ScoreBreakdown explanation={job.explanation} totalSkills={job.skills.length} />
+            ) : (
+              job.score.parts.map((p) => (
+                <div key={p.key}>
+                  <Bar label={t(`${p.key}Part`)} points={p.points} max={p.max} />
+                  {p.status !== "ok" && <p className="muted">{t(p.status === "pending" ? "analysing" : p.status)}</p>}
+                  {p.key === "skills" && <p>{t("matched")} ({job.score!.matched.length}/{job.skills.length}): {job.score!.matched.join(", ") || "—"}<br />{t("missing")}: {job.score!.missing.join(", ") || "—"}</p>}
+                </div>
+              ))
+            )}
           </section>}
           {candidate && <section>
             <h2>{t("skillGap")}</h2>
+            {skillNotice && (
+              <p className="draft" role="status">
+                {skillNotice.added
+                  ? t("skillAddedGain", {
+                      skill: skillNotice.skill,
+                      delta: skillNotice.delta,
+                      base: skillNotice.base_total,
+                      next: skillNotice.new_total,
+                    })
+                  : t("skillAlreadyHave", { skill: skillNotice.skill })}
+                {skillNotice.added && skillNotice.pending && ` ${t("skillGainPendingNote")}`}
+              </p>
+            )}
             {!job.score ? <p>{t("gapNoProfile")} <Link to="/profile">{t("profile")}</Link></p>
               : job.score.missing.length === 0 ? <p>{t("noGap")}</p> : <>
                 <p className="muted">{t("gapHint")}</p>
-                <ul className="gap">{job.score.missing.map((skill) => <li key={skill}><strong>{skill}</strong> <button type="button" onClick={() => addSkill(job.id, skill)}>{t("haveSkill")}</button></li>)}</ul>
+                <ul className="gap">{job.score.missing.map((skill) => {
+                  const wi = whatIfBySkill.get(skill);
+                  return (
+                    <li key={skill}>
+                      <strong>{skill}</strong>{" "}
+                      {wi && <span className="muted">({t("whatIfBadge", { delta: wi.delta })})</span>}{" "}
+                      <button type="button" onClick={() => addSkill(job.id, skill)}>{t("haveSkill")}</button>
+                    </li>
+                  );
+                })}</ul>
               </>}
+            {hasRelated && related && (
+              <div style={{ marginTop: 12 }}>
+                <h3>{t("relatedSkillsTitle")}</h3>
+                <p className="muted">{t("relatedSkillsAdvisoryNote")}</p>
+                {related.already_have.length > 0 && (
+                  <p>
+                    <strong>{t("relatedAlreadyHave")}:</strong>{" "}
+                    {related.already_have.map((item) => (
+                      <span key={item.skill} className="muted" style={{ marginRight: 8 }}>
+                        {item.skill} ({t(`skillGroup_${item.group}`)} → {item.for_missing.join(", ")})
+                      </span>
+                    ))}
+                  </p>
+                )}
+                {related.learn_next.length > 0 && (
+                  <p>
+                    <strong>{t("relatedLearnNext")}:</strong>{" "}
+                    {related.learn_next.map((item) => (
+                      <span key={item.skill} className="muted" style={{ marginRight: 8 }}>
+                        {item.skill} ({t(`skillGroup_${item.group}`)} → {item.for_missing.join(", ")})
+                      </span>
+                    ))}
+                  </p>
+                )}
+              </div>
+            )}
           </section>}
           {candidate && <SimilarJobs jobId={id} />}
           <section>
