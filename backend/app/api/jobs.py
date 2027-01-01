@@ -1,23 +1,21 @@
 from datetime import date
 from typing import Literal
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select, text
 
 from .. import worker
 from ..ai import matching
-from ..core import Session, settings
-from ..services.auth import limit
-from ..services.similar import has_embedding, similar_jobs
+from ..core import Session
 from ..models import CvUpload, Job, JobView, Profile, SavedJob, User
+from ..services.auth import limit
+from ..services.retrieval import CANDIDATE_POOL, hybrid_profile_job_ids, search_jobs, vector_scores_for_jobs
+from ..services.similar import has_embedding, similar_jobs
 from .auth import current_user
 from .profile import candidate
 
 router = APIRouter(prefix="/jobs")
-NEAREST = text("""SELECT j.job_id, 1 - (j.embedding <=> p.embedding) FROM job_embeddings j
-    JOIN profile_embeddings p ON p.model = j.model WHERE p.user_id = :id AND j.model = :model
-    ORDER BY j.embedding <=> p.embedding LIMIT :limit""")
 
 
 def optional_user(session: str | None = Cookie(None)) -> User | None:
@@ -34,7 +32,7 @@ def present(db, user: User | None, jobs: list[Job]):
     """Scores, saved state and employer contacts exist only in responses to a signed-in candidate."""
     mine = user.id if user and user.role == "candidate" else None
     profile = db.get(Profile, mine) if mine else None
-    cosine = dict(db.execute(NEAREST, {"id": mine, "model": settings.embedding_model, "limit": 10_000}).all()) if profile else {}
+    cosine = vector_scores_for_jobs(db, mine, [j.id for j in jobs]) if profile and jobs else {}
     saved = set(db.scalars(select(SavedJob.job_id).where(SavedJob.user_id == mine))) if mine else set()
     today = date.today()
     items = []
@@ -64,13 +62,82 @@ def find(db, job_id: int, user_id: int | None = None) -> Job:
     return job
 
 
+def _matches_filters(job: Job, city: str, skill: str, exp: str, pay: str) -> bool:
+    if city and matching.place(job.location) != matching.place(city):
+        return False
+    if skill:
+        wanted = matching.canonical(skill)
+        if not any(matching.canonical(s) == wanted for s in job.skills):
+            return False
+    if exp == "0" and job.min_years != 0:
+        return False
+    if exp == "2" and not (1 <= job.min_years <= 2):
+        return False
+    if exp == "3" and job.min_years < 3:
+        return False
+    if pay == "low" and not (0 < job.salary_million_vnd < 15):
+        return False
+    if pay == "mid" and not (15 <= job.salary_million_vnd <= 20):
+        return False
+    if pay == "high" and job.salary_million_vnd <= 20:
+        return False
+    return True
+
+
 @router.get("")
-def listing(user: User | None = Depends(optional_user)):
+def listing(
+    q: str = Query("", max_length=200),
+    city: str = Query("", max_length=100),
+    skill: str = Query("", max_length=100),
+    exp: Literal["", "0", "2", "3"] = "",
+    pay: Literal["", "low", "mid", "high"] = "",
+    sort: Literal["recent", "hybrid"] = "recent",
+    limit: int = Query(200, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    user: User | None = Depends(optional_user),
+):
     with Session() as db:
+        mine = user.id if user and user.role == "candidate" else None
         wanted = OPEN
-        if user and user.role == "candidate":
-            wanted = OPEN | Job.id.in_(select(SavedJob.job_id).where(SavedJob.user_id == user.id))
-        return present(db, user, list(db.scalars(select(Job).where(VERIFIED, wanted).order_by(Job.id.desc()))))
+        if mine:
+            wanted = OPEN | Job.id.in_(select(SavedJob.job_id).where(SavedJob.user_id == mine))
+
+        cleaned_q = q.strip()
+        ordered_ids: list[int] | None = None
+        if cleaned_q:
+            ordered_ids, _ = search_jobs(
+                db,
+                cleaned_q,
+                user_id=mine,
+                limit=max(CANDIDATE_POOL, limit + offset),
+                include_saved=bool(mine),
+            )
+        elif sort == "hybrid" and mine:
+            profile = db.get(Profile, mine)
+            if profile:
+                ordered_ids, _ = hybrid_profile_job_ids(
+                    db,
+                    mine,
+                    profile.data,
+                    limit=max(CANDIDATE_POOL, limit + offset),
+                    include_saved=True,
+                )
+
+        if ordered_ids is not None:
+            if not ordered_ids:
+                jobs: list[Job] = []
+            else:
+                rows = list(db.scalars(select(Job).where(VERIFIED, wanted, Job.id.in_(ordered_ids))))
+                by_id = {j.id: j for j in rows}
+                jobs = [by_id[jid] for jid in ordered_ids if jid in by_id]
+        else:
+            jobs = list(db.scalars(select(Job).where(VERIFIED, wanted).order_by(Job.id.desc())))
+
+        if any((city.strip(), skill.strip(), exp, pay)):
+            jobs = [j for j in jobs if _matches_filters(j, city.strip(), skill.strip(), exp, pay)]
+
+        page_jobs = jobs[offset:offset + limit]
+        return present(db, user, page_jobs)
 
 
 @router.get("/{job_id}")

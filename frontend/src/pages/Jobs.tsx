@@ -22,7 +22,8 @@ function useJobs(path: string) {
   const pending = data?.pending;
   useEffect(() => {
     if (!pending) return;
-    const timer = setInterval(() => api(`${path}?record=false`).then(setData).catch(fail), 3000);
+    const sep = path.includes("?") ? "&" : "?";
+    const timer = setInterval(() => api(`${path}${sep}record=false`).then(setData).catch(fail), 3000);
     return () => clearInterval(timer);
   }, [pending, path, fail]);
   const login = () => go(`/login?next=${encodeURIComponent(here.pathname + here.search)}`);
@@ -35,7 +36,7 @@ function useJobs(path: string) {
     }).catch((e: Error) => toast(e.message));
   };
   const addSkill = (jobId: number, skill: string) => api(`/jobs/${jobId}/skills`, { skill })
-    .then(() => api(`${path}?record=false`)).then((d) => { setData(d); toast("skillAdded"); }).catch((e: Error) => toast(e.message));
+    .then(() => api(`${path}${path.includes("?") ? "&" : "?"}record=false`)).then((d) => { setData(d); toast("skillAdded"); }).catch((e: Error) => toast(e.message));
   return { data, error, toggle, addSkill, login };
 }
 
@@ -81,9 +82,13 @@ const PAY: Record<string, (n: number) => boolean> = { low: (n) => n > 0 && n < 1
 export function JobList() {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
-  const { data, error, toggle } = useJobs("/jobs");
-  const [filters, setFilters] = useState(true);
   const get = (k: string) => params.get(k) ?? "";
+  const qParam = get("q").trim();
+  const apiPath = qParam ? `/jobs?q=${encodeURIComponent(qParam)}` : "/jobs";
+  const { data, error, toggle } = useJobs(apiPath);
+  const [filters, setFilters] = useState(true);
+  const [knownCities, setKnownCities] = useState<string[]>([]);
+  const [knownSkills, setKnownSkills] = useState<string[]>([]);
   const set = (changes: Record<string, string>) => {
     const next = new URLSearchParams(params);
     if (!("page" in changes)) next.delete("page");
@@ -92,21 +97,24 @@ export function JobList() {
   };
   const [text, setText] = useState(get("q"));
   useEffect(() => setText(params.get("q") ?? ""), [params]);
+  useEffect(() => {
+    if (!data || qParam) return;
+    setKnownCities([...new Set(data.jobs.map((j) => j.location).filter(Boolean))].sort());
+    setKnownSkills([...new Set(data.jobs.flatMap((j) => j.skills))].sort());
+  }, [data, qParam]);
 
   const jobs = data?.jobs ?? [];
   const candidate = data?.role === "candidate";
   const view = get("view") || (data?.has_profile ? "recommended" : "all");
-  const words = get("q").toLowerCase().split(/\s+/).filter(Boolean);
   let shown = jobs.filter((j) => (view === "saved" ? j.saved : !j.closed)
-    && words.every((w) => `${j.title} ${j.company} ${j.skills.join(" ")}`.toLowerCase().includes(w))
     && inCategory(j, get("cat"))
     && (!get("city") || j.location === get("city"))
     && (!get("skill") || j.skills.includes(get("skill")))
     && (!YEARS[get("exp")] || YEARS[get("exp")](j.min_years))
     && (!PAY[get("pay")] || PAY[get("pay")](j.salary)));
-  if (view === "recommended") shown = [...shown].sort((a, b) => (b.score?.total ?? 0) - (a.score?.total ?? 0));
-  const cities = [...new Set(jobs.map((j) => j.location).filter(Boolean))].sort();
-  const skills = [...new Set(jobs.flatMap((j) => j.skills))].sort();
+  if (view === "recommended" && !qParam) shown = [...shown].sort((a, b) => (b.score?.total ?? 0) - (a.score?.total ?? 0));
+  const cities = knownCities.length ? knownCities : [...new Set(jobs.map((j) => j.location).filter(Boolean))].sort();
+  const skills = knownSkills.length ? knownSkills : [...new Set(jobs.flatMap((j) => j.skills))].sort();
   const category = CATEGORIES.find((c) => c.id === get("cat"));
   const pageSize = category ? 10 : 8;
   const totalPages = Math.max(1, Math.ceil(shown.length / pageSize));

@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     upload_dir: Path = ROOT / "backend/uploads"
     min_pool_size: int = Field(default=5, ge=2)
     min_skill_freq: int = Field(default=2, ge=2)
+    enable_search_embeddings: bool = False
 
 
 settings = Settings()
