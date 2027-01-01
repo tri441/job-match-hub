@@ -29,7 +29,7 @@ def _wrap_slow_tok(tok):
             return enc
     return _SlowWrap()
 
-"""Compare Rule-based, PhoBERT and XLM-R on synthetic NER splits (val or test).
+"""Compare Rule-based, PhoBERT, XLM-R, and entity-level Hybrid NER on val/test.
 
 Usage:
 
@@ -62,7 +62,15 @@ ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = Path(__file__).parent / "data"
 sys.path.insert(0, str(ROOT / "backend"))  # import app.ai.ner like the backend does
 
-from app.ai.ner import ENTITY_TYPES, rule_based_tag_tokens  # noqa: E402
+from app.ai.ner import (  # noqa: E402
+    ENTITY_TYPES,
+    load_config,
+    merge_spans,
+    model_candidate_spans,
+    rule_based_candidate_spans,
+    rule_based_tag_tokens,
+    spans_to_tags,
+)
 
 
 def load_split(path: Path) -> list[dict]:
@@ -112,6 +120,34 @@ def eval_transformer(examples: list[dict], model_dir: Path) -> tuple[list[list[s
         gold.append(ex["ner_tags"])
         pred.append(tags)
     return gold, pred
+
+
+def eval_pipeline_and_hybrid(
+    examples: list[dict],
+    model_dir: Path,
+    config: dict,
+) -> tuple[tuple[list[list[str]], list[list[str]]], tuple[list[list[str]], list[list[str]]]] | None:
+    if not _has_model_weights(model_dir):
+        print(f"  [skip] {model_dir} has no config.json/weights — hybrid evaluation skipped")
+        return None
+    from transformers import AutoModelForTokenClassification, AutoTokenizer, pipeline
+
+    tokenizer = AutoTokenizer.from_pretrained(model_dir)
+    model = AutoModelForTokenClassification.from_pretrained(model_dir)
+    pipe = pipeline("token-classification", model=model, tokenizer=tokenizer, aggregation_strategy="simple")
+
+    gold, pipe_pred, hybrid_pred = [], [], []
+    for ex in examples:
+        tokens = ex["tokens"]
+        groups = pipe(" ".join(tokens)) if tokens else []
+        tr_spans = model_candidate_spans(tokens, groups=groups) or []
+        rb_spans = rule_based_candidate_spans(tokens)
+        merged = merge_spans(tokens, rb_spans, tr_spans, config=config)
+
+        gold.append(ex["ner_tags"])
+        pipe_pred.append(spans_to_tags(len(tokens), tr_spans))
+        hybrid_pred.append(spans_to_tags(len(tokens), merged))
+    return (gold, pipe_pred), (gold, hybrid_pred)
 
 
 def report(name: str, gold: list[list[str]], pred: list[list[str]]) -> dict[str, dict[str, float | int]]:
@@ -170,6 +206,17 @@ def main() -> None:
     )
     ap.add_argument("--phobert-dir", type=Path, default=Path(__file__).parent / "runs" / "phobert")
     ap.add_argument("--xlmr-dir", type=Path, default=Path(__file__).parent / "runs" / "xlmr")
+    ap.add_argument(
+        "--hybrid-dir",
+        type=Path,
+        default=None,
+        help="Transformer directory for hybrid evaluation (default: --xlmr-dir)",
+    )
+    ap.add_argument(
+        "--no-hybrid",
+        action="store_true",
+        help="Skip pipeline and hybrid evaluation rows",
+    )
     args = ap.parse_args()
 
     if args.data is not None and args.test is not None:
@@ -208,6 +255,20 @@ def main() -> None:
         result = eval_transformer(examples, model_dir)
         if result:
             results.append((name, report(name, *result)))
+
+    if not args.no_hybrid:
+        hybrid_dir = args.hybrid_dir or args.xlmr_dir
+        cfg = load_config()
+        hybrid_out = eval_pipeline_and_hybrid(examples, hybrid_dir, cfg)
+        if hybrid_out:
+            (pipe_gold, pipe_pred), (hyb_gold, hyb_pred) = hybrid_out
+            print(
+                f"[note] Hybrid uses HF pipeline(aggregation_strategy='simple') + "
+                f"ner.yaml (min_confidence={cfg['min_confidence']}, "
+                f"strategy={cfg['merge']['conflict_strategy']})."
+            )
+            results.append(("XLM-R (pipe)", report("XLM-R (HF pipeline simple)", pipe_gold, pipe_pred)))
+            results.append(("Hybrid", report("Hybrid (XLM-R + Rule-based)", hyb_gold, hyb_pred)))
 
     print_comparison_table(split_label, results)
 
