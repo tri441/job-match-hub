@@ -1,3 +1,4 @@
+import io
 import logging
 from pathlib import Path
 from types import SimpleNamespace
@@ -5,20 +6,47 @@ from types import SimpleNamespace
 import pypdfium2
 import pytesseract
 import pytest
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 from sqlalchemy import delete, select
 
 from app import worker
-from app.ai import matching, ocr
-from app.ai.cv_parsing import extract_text, parse
+from app.ai import matching, ner, ocr
+from app.ai.cv_parsing import extract_text, extract_text_with_meta, parse, parse_with_confidence
 from app.ai.vi_text import diacritic_counts, is_valid_syllable
-from app.core import ROOT, Session, load_ocr_config, settings
+from app.core import ROOT, Session, load_ocr_config
 from app.models import CvUpload, User
 
 SAMPLES = Path(__file__).parents[1] / "samples"  # all synthetic: fake people, fake companies
 LONG = "Đại học Mẫu, Cử nhân Công nghệ thông tin, kỹ năng Python"  # at least 30 useful characters
 CFG = {"min_page_chars": 30, "max_pages": 10, "timeout_seconds": 60, "total_budget_seconds": 540,
        "dpis": [200, 300], "languages": "vie+eng", "max_side_pixels": 3500}
+
+
+def _cv_font(size: int = 32):
+    for candidate in (
+        "/System/Library/Fonts/Supplemental/Arial.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+    ):
+        if Path(candidate).exists():
+            return ImageFont.truetype(candidate, size)
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:
+        return ImageFont.load_default()
+
+
+def _make_cv_image(lines: list[str], mode: str = "RGB") -> Image.Image:
+    bg = (255, 255, 255, 0) if mode == "RGBA" else (255, 255, 255)
+    fg = (0, 0, 0, 255) if mode == "RGBA" else (0, 0, 0)
+    image = Image.new(mode, (1400, 420), bg)
+    draw = ImageDraw.Draw(image)
+    font = _cv_font(32)
+    y = 40
+    for line in lines:
+        draw.text((40, y), line, fill=fg, font=font)
+        y += 65
+    return image
 
 
 @pytest.fixture
@@ -104,6 +132,85 @@ def test_real_tesseract_on_synthetic_scans():
     assert {"Python", "Docker"} <= set(result["skills"])  # degraded synthetic scan: skills survive
 
 
+@pytest.mark.parametrize("ext,fmt", [("png", "PNG"), ("jpg", "JPEG")])
+def test_real_tesseract_on_png_and_jpeg(tmp_path, ext, fmt):
+    lines = [
+        "Full name: Sample Person",
+        "Education: Sample University",
+        "Skills: Python, FastAPI, Docker",
+        "Email: sample@example.com",
+    ]
+    image = _make_cv_image(lines)
+    target = tmp_path / f"cv.{ext}"
+    save_kwargs = {"quality": 95} if fmt == "JPEG" else {}
+    image.save(target, format=fmt, **save_kwargs)
+
+    text, ocr_conf = extract_text_with_meta(target)
+    assert "Python" in text and "FastAPI" in text and "Docker" in text
+    assert "Sample Person" not in text
+    assert "example.com" not in text
+    assert isinstance(ocr_conf, float) and 0.0 <= ocr_conf <= 1.0
+
+
+def test_read_image_applies_exif_orientation(tmp_path):
+    upright = Image.new("RGB", (800, 300), "white")
+    exif = upright.getexif()
+    exif[274] = 6  # rotate 90 deg CW to view upright
+    sideways = upright.rotate(90, expand=True)
+    target = tmp_path / "rotated.jpg"
+    sideways.save(target, format="JPEG", exif=exif.tobytes())
+
+    prepared = ocr._open_checked_image(target, 3500)
+    assert prepared.size == (800, 300)
+
+
+def test_read_image_flattens_rgba_onto_white(tmp_path):
+    image = _make_cv_image(["Skills: Python, SQL, Docker"], mode="RGBA")
+    target = tmp_path / "alpha.png"
+    image.save(target, format="PNG")
+    prepared = ocr._open_checked_image(target, 3500)
+    assert prepared.mode == "RGB"
+    assert prepared.getpixel((0, 0)) == (255, 255, 255)
+
+
+def test_validate_image_magic_bytes_and_pixel_limit(monkeypatch, tmp_path):
+    png_buf, jpg_buf = io.BytesIO(), io.BytesIO()
+    Image.new("RGB", (20, 20), "white").save(png_buf, format="PNG")
+    Image.new("RGB", (20, 20), "white").save(jpg_buf, format="JPEG")
+    png_bytes, jpg_bytes = png_buf.getvalue(), jpg_buf.getvalue()
+
+    assert ocr.validate_image_bytes(png_bytes, "png")
+    assert ocr.validate_image_bytes(jpg_bytes, "jpg")
+    assert ocr.validate_image_bytes(jpg_bytes, "jpeg")
+    assert not ocr.validate_image_bytes(png_bytes, "jpg")
+    assert not ocr.validate_image_bytes(jpg_bytes, "png")
+    assert not ocr.validate_image_bytes(b"%PDF-1.4 fake", "png")
+    assert not ocr.validate_image_bytes(b"not an image", "jpg")
+
+    monkeypatch.setattr(ocr, "MAX_IMAGE_PIXELS", 100)
+    assert not ocr.validate_image_bytes(png_bytes, "png")
+    target = tmp_path / "bomb.png"
+    target.write_bytes(png_bytes)
+    with pytest.raises(ocr.OcrError):
+        ocr.read_image_with_meta(target)
+
+
+def test_read_image_timeout_and_no_cv_text_logged(monkeypatch, caplog, tmp_path):
+    target = tmp_path / "cv.png"
+    _make_cv_image(["Skills: Python, FastAPI, Docker"]).save(target, format="PNG")
+
+    caplog.set_level(logging.DEBUG)
+    monkeypatch.setattr(ocr, "_recognise", lambda image, langs, timeout: ("Skills: SecretPython, SecretDocker, SecretFastAPI", 0.91))
+    text, conf = ocr.read_image_with_meta(target)
+    assert "SecretPython" in text and conf == pytest.approx(0.91)
+    assert "ocr image variant=" in caplog.text
+    assert not any(bad in caplog.text for bad in ("SecretPython", "SecretDocker", "SecretFastAPI", "cv.png"))
+
+    monkeypatch.setattr(ocr, "config", lambda: CFG | {"total_budget_seconds": 0})
+    with pytest.raises(ocr.OcrTimeout):
+        ocr.read_image_with_meta(target)
+
+
 def test_no_cv_text_is_logged(caplog):
     caplog.set_level(logging.DEBUG)
     extract_text(SAMPLES / "cv-mixed.pdf")
@@ -117,7 +224,7 @@ def test_worker_stores_the_error_code_without_logging_text(monkeypatch, caplog, 
     def fail(path):
         raise error
 
-    monkeypatch.setattr(worker, "extract_text", fail)
+    monkeypatch.setattr(worker, "extract_text_with_meta", fail)
     with Session.begin() as db:
         user_id = db.scalar(select(User.id).where(User.email == "candidate@example.com"))
         db.execute(delete(CvUpload).where(CvUpload.user_id == user_id))
@@ -131,6 +238,26 @@ def test_worker_stores_the_error_code_without_logging_text(monkeypatch, caplog, 
     finally:
         with Session.begin() as db:
             db.execute(delete(CvUpload).where(CvUpload.user_id == user_id))
+
+
+def test_parse_with_confidence_coarse_levels(monkeypatch, tmp_path):
+    monkeypatch.setattr(ner, "MODEL_DIR", tmp_path)
+    ner.model_available.cache_clear()
+
+    headed = "Skills:\nPython, Docker, SQL\nExperience:\nSoftware Engineer at Sample Co"
+    parsed, conf = parse_with_confidence(headed, ocr_confidence=None)
+    assert parsed["education"] == []
+    assert conf == {"education": "low", "skills": "high", "experience": "high"}
+
+    _, med_conf = parse_with_confidence(headed, ocr_confidence=0.65)
+    assert med_conf == {"education": "low", "skills": "medium", "experience": "medium"}
+
+    _, low_conf = parse_with_confidence(headed, ocr_confidence=0.40)
+    assert low_conf == {"education": "low", "skills": "low", "experience": "low"}
+
+    inline = "Skills: Python, Docker, SQL\nExperience: Software Engineer at Sample Co"
+    _, inline_conf = parse_with_confidence(inline, ocr_confidence=None)
+    assert inline_conf == {"education": "low", "skills": "high", "experience": "medium"}
 
 
 def test_syllable_check():

@@ -7,7 +7,9 @@ import CvProcessingIllustration from "../components/CvProcessingIllustration";
 
 type Lists = { education: string[]; skills: string[]; experience: string[] };
 type Data = Lists & { location: string; salary_million_vnd: number | null; years: number | null; visible_to_employers: boolean };
-type State = { profile: Data | null; cv: { status: string; draft: Lists | null; error: string | null; worker_online: boolean } | null };
+type ConfidenceLevel = "high" | "medium" | "low";
+type Confidence = Partial<Record<keyof Lists, ConfidenceLevel>>;
+type State = { profile: Data | null; cv: { status: string; draft: Lists | null; confidence?: Confidence | null; error: string | null; worker_online: boolean } | null };
 
 export default function Profile() {
   const { t } = useTranslation();
@@ -59,14 +61,32 @@ export default function Profile() {
   const { profile, cv } = state;
   const draft = cv?.draft;
   const value = { ...profile, ...draft } as Partial<Data>;
-  const area = (k: keyof Lists) => <label>{t(k)}<textarea name={k} rows={5} defaultValue={value[k]?.join("\n")} /></label>;
+  const area = (k: keyof Lists) => {
+    const level = draft ? cv?.confidence?.[k] : undefined;
+    return (
+      <label>
+        <span>
+          {t(k)}
+          {level && (
+            <span
+              data-confidence={level}
+              style={{ marginLeft: 8, fontSize: "0.85em", fontWeight: 400, opacity: 0.85 }}
+            >
+              ({t("confidenceLabel")}: {t(`confidence_${level}`)})
+            </span>
+          )}
+        </span>
+        <textarea name={k} rows={5} defaultValue={value[k]?.join("\n")} />
+      </label>
+    );
+  };
 
   return (
     <main className="wide split">
       <aside>
       <BackButton to="/" />
       <h1>{t("profile")}</h1>
-      <label>{t("upload")}<input type="file" accept=".pdf,.docx" onChange={upload} disabled={waiting} /></label>
+      <label>{t("upload")}<input type="file" accept=".pdf,.docx,.jpg,.jpeg,.png" onChange={upload} disabled={waiting} /></label>
       <div aria-live="polite">
         {waiting && (
           <div>
@@ -76,6 +96,7 @@ export default function Profile() {
         )}
         {cv?.status === "failed" && <p className="error">{t(cv.error!)}</p>}
         {draft && <p className="draft">{t("draft")}</p>}
+        {draft && cv?.confidence && <p className="draft">{t("confidenceHint")}</p>}
       </div>
       </aside>
       <div>

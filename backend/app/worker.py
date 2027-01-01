@@ -4,7 +4,7 @@ from rq import Queue, Worker
 from sqlalchemy import select, text
 
 from .ai import matching
-from .ai.cv_parsing import extract_text, parse
+from .ai.cv_parsing import extract_text_with_meta, parse_with_confidence
 from .ai.ocr import OcrError, config, log, useful_chars
 from .core import CV_JOB_TIMEOUT, Session, settings
 from .models import CvUpload, Job, Profile
@@ -36,12 +36,13 @@ def _update(user_id: int, path: str, **values) -> None:
 def parse_cv(user_id: int, path: str) -> None:
     _update(user_id, path, status="processing")
     try:
-        text = extract_text(settings.upload_dir / path)
+        text, ocr_conf = extract_text_with_meta(settings.upload_dir / path)
         if useful_chars(text) < config()["min_page_chars"]:
             log.warning("cv failed code=no_text")
             _update(user_id, path, status="failed", error="no_text")
             return
-        _update(user_id, path, status="done", draft=parse(text))
+        parsed, field_conf = parse_with_confidence(text, ocr_confidence=ocr_conf)
+        _update(user_id, path, status="done", draft={**parsed, "confidence": field_conf})
     except OcrError as error:  # only the error class is logged, never its message or any CV text
         log.warning("cv failed code=%s", error.code)
         _update(user_id, path, status="failed", error=error.code)

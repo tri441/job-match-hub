@@ -12,6 +12,7 @@ from .. import worker
 from ..core import Session, settings
 from ..models import CvUpload, Profile, User
 from ..services.erasure import erase_profile, remove_file
+from ..ai.ocr import IMAGE_SUFFIXES, validate_image_bytes
 from ..services.scan import scan
 from .auth import current_user
 
@@ -39,9 +40,20 @@ def candidate(user: User = Depends(current_user)) -> User:
 def read(user: User = Depends(candidate)):
     with Session() as db:
         profile, cv = db.get(Profile, user.id), db.get(CvUpload, user.id)
+    draft = None
+    confidence = None
+    if cv and isinstance(cv.draft, dict):
+        draft = {k: v for k, v in cv.draft.items() if k != "confidence"}
+        raw_conf = cv.draft.get("confidence")
+        if isinstance(raw_conf, dict):
+            confidence = {
+                k: raw_conf[k]
+                for k in ("education", "skills", "experience")
+                if raw_conf.get(k) in ("high", "medium", "low")
+            }
     return {
         "profile": profile.data if profile else None,
-        "cv": {"status": cv.status, "draft": cv.draft, "error": cv.error,
+        "cv": {"status": cv.status, "draft": draft, "confidence": confidence, "error": cv.error,
                "worker_online": cv.status == "done" or worker.worker_online()} if cv else None,
     }
 
@@ -80,10 +92,14 @@ def upload(file: UploadFile, user: User = Depends(candidate)):
     content = file.file.read(5 * 1024 * 1024 + 1)
     if len(content) > 5 * 1024 * 1024:
         raise HTTPException(413, "file_too_large")
-    suffix = (file.filename or "").lower().rsplit(".", 1)[-1]
+    filename = (file.filename or "").lower()
+    suffix = filename.rsplit(".", 1)[-1] if "." in filename else ""
     valid = suffix == "pdf" and content.startswith(b"%PDF-")
     if suffix == "docx" and zipfile.is_zipfile(io.BytesIO(content)):
-        valid = "word/document.xml" in zipfile.ZipFile(io.BytesIO(content)).namelist()
+        with zipfile.ZipFile(io.BytesIO(content)) as zf:
+            valid = "word/document.xml" in zf.namelist()
+    elif suffix in IMAGE_SUFFIXES:
+        valid = validate_image_bytes(content, suffix)
     if not valid:
         raise HTTPException(415, "bad_file_type")
     scan(content)  # before anything touches the disk

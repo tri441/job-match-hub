@@ -26,7 +26,7 @@ from pathlib import Path
 
 import yaml
 
-from .cv_parsing import PERSONAL, skill_dictionary
+from .cv_parsing import is_personal, skill_dictionary
 
 ENTITY_TYPES = ["SCHOOL", "DEGREE", "TIME", "TITLE", "COMPANY", "SKILL"]
 _ENTITY_ORDER = {etype: idx for idx, etype in enumerate(ENTITY_TYPES)}
@@ -428,7 +428,7 @@ def extract_entity_spans(text: str) -> list[EntitySpan]:
     seen: set[tuple[str, str]] = set()
     for raw in text.splitlines():
         line = raw.strip(" \t•-–*●▪")
-        if not line or PERSONAL.search(line):
+        if not line or is_personal(line):
             continue
         tokens = line.split()
         for span in hybrid_tag_spans(tokens):
@@ -460,11 +460,11 @@ def extract_entities(text: str) -> dict[str, list[str]]:
     return result
 
 
-def enrich(found: dict[str, list[str]], text: str) -> dict[str, list[str]]:
+def enrich(found: dict[str, list[str]], text: str, entities: dict[str, list[str]] | None = None) -> dict[str, list[str]]:
     """Augment the heading-based section parse (`cv_parsing.parse`) with NER
     entities. Additive only: never removes or rewrites what the existing parser
     found, it only appends values not already present (as a substring match)."""
-    entities = extract_entities(text)
+    entities = extract_entities(text) if entities is None else entities
     known = skill_dictionary()
 
     skills = list(found.get("skills", []))
