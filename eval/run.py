@@ -44,6 +44,7 @@ def main(argv=None):
         if data.get('accent_mode')!=args.accent_mode: ap.error('weights were tuned using a different BM25 mode')
     system=Systems(jobs,profiles,args.accent_mode,weights)
     if args.weights and data.get('embedding_mode')!=system.embedding_mode: ap.error('embedding mode differs from dev tuning; retune/freeze using the same embedding setup')
+    if args.weights and data.get('tokenizer_mode') and data.get('tokenizer_mode')!=system.tokenizer_mode: ap.error(f"tokenizer mode differs from dev tuning ({data.get('tokenizer_mode')} != {system.tokenizer_mode}); retune/freeze using the same tokenizer")
     results={}; per_query=[]; ablations=[]; cold=[]; fairness=[]
     for p in profiles:
         q=p['id']; ranks,em=system.rank(p); truth=labels[q]
@@ -77,7 +78,7 @@ def main(argv=None):
             groups.append(dict(language=language,system=name,n=len(rows),**{key:float(np.mean([r[key] for r in rows])) for key in keys}))
     out=Path(args.output_dir)/args.split
     for name,rows in [('comparison',comparison),('ablation',abtable),('pvalues',pvalues),('per_query',per_query),('language',groups),('cold_start',cold),('fairness',fairness)]: write_table(out,name,rows)
-    metadata=dict(split=args.split,queries=len(profiles),jobs=len(jobs),k=args.k,threshold=2,accent_mode=args.accent_mode,embedding_mode=system.embedding_mode,backend=system.backend_path,weights=weights or system.matching.load_config()['weights'],warning='Synthetic demonstration; labels not independently adjudicated. Not a confirmatory evaluation. Test unlock is procedural, not security.',cold_start='All queries rerun without optional preferences or interaction history.',fairness='Synthetic metadata and text proxy cues; photos not processed. Not a comprehensive bias audit.',stats='Two-sided paired tests; unadjusted exploratory p-values; paired bootstrap 10000 resamples seed 1682')
+    metadata=dict(split=args.split,queries=len(profiles),jobs=len(jobs),k=args.k,threshold=2,accent_mode=args.accent_mode,tokenizer_mode=system.tokenizer_mode,tokenizer_note=('underthesea Vietnamese word segmentation' if system.tokenizer_mode=='underthesea' else 'regex_fallback (underthesea unavailable; e.g. Python 3.13 macOS ARM64)'),embedding_mode=system.embedding_mode,backend=system.backend_path,weights=weights or system.matching.load_config()['weights'],warning='Synthetic demonstration; labels not independently adjudicated. Not a confirmatory evaluation. Test unlock is procedural, not security.',cold_start='All queries rerun without optional preferences or interaction history.',fairness='Synthetic metadata and text proxy cues; photos not processed. Not a comprehensive bias audit.',stats='Two-sided paired tests; unadjusted exploratory p-values; paired bootstrap 10000 resamples seed 1682')
     (out/'metadata.json').write_text(json.dumps(metadata,indent=2,ensure_ascii=False)+'\n',encoding='utf8')
     print(json.dumps(metadata,indent=2,ensure_ascii=False)); print(f'Tables written to {out}')
 if __name__=='__main__': main()
