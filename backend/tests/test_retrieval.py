@@ -213,3 +213,30 @@ def test_jobs_api_search_filters_and_guest_privacy(scenario):
         assert scenario["open_py"] in hybrid_ids
         assert scenario["hidden"] not in hybrid_ids
         assert scenario["unverified"] not in hybrid_ids
+
+
+def test_jobs_api_cat_view_pagination_and_facets(scenario):
+    guest = TestClient(main.app, base_url="http://localhost", headers={"origin": "http://localhost:5173"})
+    page1 = guest.get("/jobs", params={"view": "all", "limit": 2, "offset": 0}).json()
+    page2 = guest.get("/jobs", params={"view": "all", "limit": 2, "offset": 2}).json()
+    assert page1["total"] >= 3 and page1["limit"] == 2 and page1["offset"] == 0
+    assert len(page1["jobs"]) == 2
+    assert set(j["id"] for j in page1["jobs"]).isdisjoint({j["id"] for j in page2["jobs"]})
+    assert "Đà Nẵng" in page1["facets"]["cities"] and "Python" in page1["facets"]["skills"]
+    assert "@" not in str(page1["facets"])
+
+    fe = guest.get("/jobs", params={"cat": "catFrontend", "view": "all"}).json()
+    assert scenario["open_js"] in [j["id"] for j in fe["jobs"]]
+    assert scenario["open_py"] not in [j["id"] for j in fe["jobs"]]
+
+    with login("ret-cand") as cand:
+        saved_only = cand.get("/jobs", params={"view": "saved"}).json()
+        assert [j["id"] for j in saved_only["jobs"]] == [scenario["saved_closed"]]
+        assert saved_only["total"] == 1
+
+        rec = cand.get("/jobs", params={"view": "recommended"}).json()
+        rec_ids = [j["id"] for j in rec["jobs"]]
+        assert scenario["saved_closed"] not in rec_ids
+        assert scenario["open_py"] in rec_ids
+        totals = [j["score"]["total"] for j in rec["jobs"]]
+        assert totals == sorted(totals, reverse=True)

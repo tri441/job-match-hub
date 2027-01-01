@@ -1,8 +1,80 @@
-"""AI 3 deterministic scoring explanation derived strictly from matching.score() and config."""
+"""AI 3 deterministic scoring explanation and AI 5 advisory related skills."""
+from functools import lru_cache
+
+import yaml
+
+from pathlib import Path
+
 from ..core import load_config
 from . import matching
 
 PART_ORDER = ("skills", "semantic", "experience", "location", "salary")
+MAX_RELATED_PER_BUCKET = 6
+
+
+@lru_cache
+def skill_groups() -> dict[str, list[str]]:
+    """Read-only advisory skill groups loaded from config/skill_groups.yaml."""
+    path = Path(__file__).resolve().parents[2] / "config" / "skill_groups.yaml"
+    if not path.exists():
+        return {}
+    raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    groups: dict[str, list[str]] = {}
+    for name, members in raw.items():
+        if isinstance(members, list):
+            groups[str(name)] = [str(item) for item in members if isinstance(item, str) and item.strip()]
+    return groups
+
+
+def related_skills_for_gap(
+    mine_raw: list[str] | None,
+    required: list[str],
+    missing: list[str],
+    limit_per_bucket: int = MAX_RELATED_PER_BUCKET,
+) -> dict[str, list[dict]]:
+    """Return read-only advisory skills grouped around missing requirements.
+
+    Never mutates profile data, never satisfies missing requirements, and never duplicates job.skills.
+    """
+    if not missing:
+        return {"already_have": [], "learn_next": []}
+
+    groups = skill_groups()
+    if not groups:
+        return {"already_have": [], "learn_next": []}
+
+    dictionary = matching.skill_dictionary()
+    mine_canon = {matching.canonical(s) for s in (mine_raw or []) if isinstance(s, str) and s.strip()}
+    required_canon = {matching.canonical(s) for s in required if isinstance(s, str) and s.strip()}
+
+    already_map: dict[str, dict] = {}
+    learn_map: dict[str, dict] = {}
+
+    for req_skill in missing:
+        req_canon = matching.canonical(req_skill)
+        for group_name, members in groups.items():
+            member_canons = {matching.canonical(m) for m in members}
+            if req_canon not in member_canons:
+                continue
+            for member in members:
+                mem_canon = matching.canonical(member)
+                if mem_canon == req_canon or mem_canon in required_canon:
+                    continue
+                display = dictionary.get(member.strip().lower(), dictionary.get(mem_canon, member))
+                target = already_map if mem_canon in mine_canon else learn_map
+                entry = target.get(mem_canon)
+                if entry is None:
+                    target[mem_canon] = {
+                        "skill": display,
+                        "group": group_name,
+                        "for_missing": [req_skill],
+                    }
+                elif req_skill not in entry["for_missing"]:
+                    entry["for_missing"].append(req_skill)
+
+    already = sorted(already_map.values(), key=lambda e: (-len(e["for_missing"]), e["skill"].lower()))[:limit_per_bucket]
+    learn = sorted(learn_map.values(), key=lambda e: (-len(e["for_missing"]), e["skill"].lower()))[:limit_per_bucket]
+    return {"already_have": already, "learn_next": learn}
 
 
 def _round_num(value: float | int) -> float | int:
@@ -33,7 +105,7 @@ def explain_score(
     blank_experience_is_zero: bool = False,
     base_score: dict | None = None,
 ) -> dict:
-    """Build deterministic structured diagnostics and skill what-if impacts for a candidate's job score."""
+    """Build deterministic structured diagnostics, skill what-if impacts, and advisory related skills."""
     config = load_config()
     weights = config["weights"]
     meta = matching.embedding_metadata()
@@ -201,4 +273,5 @@ def explain_score(
         "excluded_parts": [p["key"] for p in part_diagnostics if p["status"] == "not_provided"],
         "what_if": [item for _, item in what_if_items],
         "what_if_all": what_if_all,
+        "related_skills": related_skills_for_gap(profile.get("skills"), job.skills, missing),
     }

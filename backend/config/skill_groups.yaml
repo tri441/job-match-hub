@@ -1,0 +1,47 @@
+# Advisory skill groups using only canonical names from skills.yaml.
+# Used strictly for read-only suggestions in AI 5; never auto-added or counted as matched.
+frontend:
+  - JavaScript
+  - TypeScript
+  - React
+  - CSS
+backend_python:
+  - Python
+  - FastAPI
+  - REST API
+  - PostgreSQL
+  - SQL
+backend_java:
+  - Java
+  - Spring Boot
+  - REST API
+  - PostgreSQL
+  - SQL
+data_ai:
+  - Python
+  - SQL
+  - PostgreSQL
+  - Excel
+  - Power BI
+  - PyTorch
+  - NLP
+devops:
+  - Docker
+  - Linux
+  - Git
+  - CI/CD
+mobile:
+  - Flutter
+  - Dart
+  - REST API
+  - Git
+qa_analysis:
+  - Selenium
+  - SQL
+  - Excel
+  - UML
+  - Git
+design:
+  - Figma
+  - CSS
+  - UML
