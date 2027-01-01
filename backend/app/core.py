@@ -1,6 +1,7 @@
 import re
 from pathlib import Path
 import yaml
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -20,6 +21,8 @@ class Settings(BaseSettings):
     embedding_model: str = "intfloat/multilingual-e5-base"
     redis_url: str = "redis://localhost:6380"
     upload_dir: Path = ROOT / "backend/uploads"
+    min_pool_size: int = Field(default=5, ge=2)
+    min_skill_freq: int = Field(default=2, ge=2)
 
 
 settings = Settings()
